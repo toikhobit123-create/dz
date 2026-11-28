@@ -207,7 +207,8 @@ object CombatSimulator {
             val isHostileToUnit = entry.sourceIsPlayer != unit.ownerIsPlayer
             val card = entry.card
             val hitsUnit = when (card.effectType) {
-                CardEffectType.GLACIAL_STORM_SKILL -> isHostileToUnit
+                CardEffectType.GLACIAL_STORM_SKILL,
+                CardEffectType.SKITTERING_RECLUSE_SKILL -> isHostileToUnit
                 CardEffectType.WINGS_OF_CRYOPHOENIX ->
                     !unit.template.isChampion && unit.template.id != "card_wild_mystics"
                 CardEffectType.STUN_TARGET,
@@ -247,6 +248,7 @@ object CombatSimulator {
                     frostbitten = true
                 }
                 CardEffectType.GLACIAL_STORM_SKILL,
+                CardEffectType.SKITTERING_RECLUSE_SKILL,
                 CardEffectType.WINGS_OF_CRYOPHOENIX,
                 CardEffectType.DEAL_DAMAGE_ANY,
                 CardEffectType.DEAL_DAMAGE_UNIT_AND_NEXUS,
@@ -525,7 +527,8 @@ object CombatSimulator {
                 entry.targetUnitId == "NEXUS" ||
                 entry.card.effectType == CardEffectType.DEAL_DAMAGE_NEXUS ||
                 entry.card.effectType == CardEffectType.DEAL_DAMAGE_UNIT_AND_NEXUS ||
-                entry.card.effectType == CardEffectType.GLACIAL_STORM_SKILL
+                entry.card.effectType == CardEffectType.GLACIAL_STORM_SKILL ||
+                entry.card.effectType == CardEffectType.SKITTERING_RECLUSE_SKILL
             if (isNexusTarget) {
                 total += CombatEngine.calculateFinalDamage(
                     entry.card.effectValue,

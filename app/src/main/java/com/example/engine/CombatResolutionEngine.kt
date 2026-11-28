@@ -330,9 +330,35 @@ internal object CombatResolutionEngine {
             logs.add("Cithria Hùng Mạnh ban +1|+1 và Đáng Sợ cho đồng minh!")
         }
 
+        if (s.playerDeadSharkChariots > 0 &&
+            attackers.any { !it.isSilenced && it.keywords.contains(Keyword.EPHEMERAL) } &&
+            s.playerBoard.size < 6
+        ) {
+            val reviveCount = minOf(s.playerDeadSharkChariots, 6 - s.playerBoard.size)
+            val sharkTmpl = CardCatalog.getCard("card_shark_chariot")
+            var revived = 0
+            repeat(reviveCount) {
+                val (afterShark, sharkId) = SpellResolver.summonPlayerUnit(
+                    s,
+                    RoundEngine.createHandInstance(sharkTmpl, isCreated = true),
+                    logs,
+                    rng = activeRng
+                )
+                s = afterShark
+                if (sharkId != null) {
+                    extraAttackerIds = extraAttackerIds + sharkId
+                    revived++
+                }
+            }
+            if (revived > 0) {
+                s = s.copy(playerDeadSharkChariots = maxOf(0, s.playerDeadSharkChariots - revived))
+                logs.add("Cá Mập Chiến Xa ($revived) hồi sinh từ nghĩa địa tham gia tấn công!")
+            }
+        }
+
         val survivingAttackerIds = (s.attackingUnitIds + extraAttackerIds).distinct().filter { id ->
             s.playerBoard.any { it.instanceId == id && !it.isStunned }
-        }
+        }.take(6)
         val lockedBlocks = s.challengedPairings.filter { (atkId, enemyId) ->
             survivingAttackerIds.contains(atkId) &&
                 s.enemyBoard.any { it.instanceId == enemyId && !it.isStunned && !it.isShackled }
@@ -1112,6 +1138,9 @@ internal object CombatResolutionEngine {
                 }
                 s = if (playerIsAttacking) s.copy(playerBoard = updatedBoard) else s.copy(enemyBoard = updatedBoard)
                 logs.add("${supporter.template.name} Hỗ Trợ ${supported.template.name} (+$grantPow|+$grantHp${grantKw?.let { ", ${it.displayName}" } ?: ""})!")
+                if (!playerIsAttacking && (grantPow > 0 || grantHp > 0)) {
+                    s = grantEnemyRoyalStrengthIfEligible(s, rightId, logs)
+                }
             }
 
             if (hasCorruptedStar) {
@@ -1278,8 +1307,52 @@ internal object CombatResolutionEngine {
             s = dealDamageToEnemyNexus(s, sandSoldierAtkCount, logs)
         }
 
+        var extraFreeAttackerIds = emptyList<String>()
+        val hasEphemeralFreeAttacker = validAttackers.any { !it.isSilenced && it.keywords.contains(Keyword.EPHEMERAL) }
+        if (playerIsAttacking && hasEphemeralFreeAttacker && s.playerDeadSharkChariots > 0 && s.playerBoard.size < 6) {
+            val reviveCount = minOf(s.playerDeadSharkChariots, 6 - s.playerBoard.size)
+            val sharkTmpl = CardCatalog.getCard("card_shark_chariot")
+            var revived = 0
+            repeat(reviveCount) {
+                val (afterShark, sharkId) = SpellResolver.summonPlayerUnit(
+                    s,
+                    RoundEngine.createHandInstance(sharkTmpl, isCreated = true),
+                    logs,
+                    rng = activeRng
+                )
+                s = afterShark
+                if (sharkId != null) {
+                    extraFreeAttackerIds = extraFreeAttackerIds + sharkId
+                    revived++
+                }
+            }
+            if (revived > 0) {
+                s = s.copy(playerDeadSharkChariots = maxOf(0, s.playerDeadSharkChariots - revived))
+                logs.add("Cá Mập Chiến Xa ($revived) hồi sinh tham gia Tấn Công Tự Do!")
+            }
+        } else if (!playerIsAttacking && hasEphemeralFreeAttacker && s.enemyDeadSharkChariots > 0 && s.enemyBoard.size < 6) {
+            val reviveCount = minOf(s.enemyDeadSharkChariots, 6 - s.enemyBoard.size)
+            val sharkTmpl = CardCatalog.getCard("card_shark_chariot")
+            var revived = 0
+            repeat(reviveCount) {
+                val beforeIds = s.enemyBoard.map { it.instanceId }.toSet()
+                s = SpellResolver.summonEnemyUnitFromPool(s, sharkTmpl, spendMana = 0, logs = logs, rng = activeRng)
+                val addedId = s.enemyBoard.firstOrNull { it.instanceId !in beforeIds }?.instanceId
+                if (addedId != null) {
+                    extraFreeAttackerIds = extraFreeAttackerIds + addedId
+                    revived++
+                }
+            }
+            if (revived > 0) {
+                s = s.copy(enemyDeadSharkChariots = maxOf(0, s.enemyDeadSharkChariots - revived))
+                logs.add("Cá Mập Chiến Xa ($revived) của địch hồi sinh tham gia Tấn Công Tự Do!")
+            }
+        }
+
         val currentBoard = if (playerIsAttacking) s.playerBoard else s.enemyBoard
-        val survivingIds = validIds.filter { id -> currentBoard.any { it.instanceId == id && !it.isStunned } }
+        val survivingIds = (validIds + extraFreeAttackerIds).distinct().filter { id ->
+            currentBoard.any { it.instanceId == id && !it.isStunned }
+        }.take(6)
         if (survivingIds.isEmpty()) return s
 
         logs.add("Tấn Công Tự Do với ${survivingIds.size} quân!")

@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.model.AdventureCatalog
 import com.example.model.CardCatalog
 import com.example.ui.screens.AdventureMapScreen
 import com.example.ui.screens.AdventureSelectScreen
@@ -240,8 +241,12 @@ fun PathOfChampionsApp(
                 AppScreen.Healer -> {
                     val run = uiState.activeRun
                     if (run != null) {
+                        val activeNode = uiState.activeNodeIdInProgress?.let { activeId ->
+                            AdventureCatalog.findAdventureOrNull(run.adventureId)?.mapNodes?.find { it.id == activeId }
+                        }
                         HealerScreen(
                             run = run,
+                            activeNode = activeNode,
                             onHeal = viewModel::healAtHealer,
                             onCutCard = viewModel::cutCardAtHealer
                         )
@@ -267,10 +272,18 @@ fun PathOfChampionsApp(
                     val run = uiState.activeRun
                     val item = uiState.chestOfferedItem
                     if (run != null && item != null) {
+                        val activeNode = uiState.activeNodeIdInProgress?.let { activeId ->
+                            AdventureCatalog.findAdventureOrNull(run.adventureId)?.mapNodes?.find { it.id == activeId }
+                        }
+                        val champOptions = if (activeNode?.isChampionItemNode == true || uiState.chestChampionItemOptions.isNotEmpty()) {
+                            uiState.chestChampionItemOptions
+                        } else emptyList()
                         ItemChestScreen(
                             run = run,
                             item = item,
-                            onAttachToCard = viewModel::applyChestItemToCard
+                            championItemOptions = champOptions,
+                            onAttachToCard = viewModel::applyChestItemToCard,
+                            onPickChampionItem = viewModel::applyChampionChestItem
                         )
                     } else {
                         LaunchedEffect(Unit) { viewModel.navigateHome() }

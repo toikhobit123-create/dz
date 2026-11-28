@@ -701,6 +701,25 @@ fun cardPortraitRes(cardId: String): Int? = when (cardId) {
     "card_sapling", "card_windfarer_hatchling" -> R.drawable.img_fleetfeather_tracker
     "card_caustic_cask", "card_breakout", "card_astral_diffusion", "card_stance_swap" -> R.drawable.img_black_spear
     "card_lonely_poro", "card_nimble_poro" -> R.drawable.img_tough_poro
+    "card_riposte" -> R.drawable.img_riposte
+    "card_rangers_resolve" -> R.drawable.img_rangers_resolve
+    "card_battle_chef" -> R.drawable.img_battle_chef
+    "card_vanguard_defender" -> R.drawable.img_vanguard_defender
+    "card_antler_hound" -> R.drawable.img_antler_hound
+    "card_frenzied_skitterer" -> R.drawable.img_frenzied_skitterer
+    "card_arachnoid_horror" -> R.drawable.img_arachnoid_horror
+    "card_crawling_sensation" -> R.drawable.img_crawling_sensation
+    "card_skittering_recluse", "skill_skittering_recluse" -> R.drawable.img_skittering_recluse
+    "card_evershade_stalker" -> R.drawable.img_evershade_stalker
+    "card_stygian_onlooker" -> R.drawable.img_stygian_onlooker
+    "card_pesky_specter" -> R.drawable.img_pesky_specter
+    "card_stirred_spirits" -> R.drawable.img_stirred_spirits
+    "card_ephemeral_copy_spell" -> R.drawable.img_ephemeral_copy_spell
+    "card_old_timer" -> R.drawable.img_old_timer
+    "card_abyssal_horror" -> R.drawable.img_abyssal_horror
+    "card_soul_shepherd" -> R.drawable.img_soul_shepherd
+    "card_shark_chariot" -> R.drawable.img_shark_chariot
+    "card_despair" -> R.drawable.img_despair
     else -> null
 }
 

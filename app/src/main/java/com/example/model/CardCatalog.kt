@@ -189,6 +189,31 @@ object CardCatalog {
             category = ItemCategory.STAT_KEYWORD,
             description = "+0|+1",
             bonusHealth = 1
+        ),
+        ItemTemplate(
+            id = "item_titan_crest",
+            name = "Ấn Ký Khổng Lồ",
+            rarity = Rarity.EPIC,
+            category = ItemCategory.STAT_KEYWORD,
+            description = "+3|+3",
+            bonusPower = 3,
+            bonusHealth = 3
+        ),
+        ItemTemplate(
+            id = "item_warmog_blessing",
+            name = "Giáp Máu Bất Diệt",
+            rarity = Rarity.RARE,
+            category = ItemCategory.STAT_KEYWORD,
+            description = "Hồi Phục",
+            grantedKeyword = Keyword.REGENERATION
+        ),
+        ItemTemplate(
+            id = "item_mana_vitality",
+            name = "Suối Nguồn Sinh Lực",
+            rarity = Rarity.EPIC,
+            category = ItemCategory.TRIGGER,
+            description = "Xuất Trận: Hồi máu Nhà Chính bằng số Năng Lượng hiện tại của bạn.",
+            onPlayHealNexusEqualToCurrentMana = true
         )
     )
 
@@ -318,9 +343,10 @@ object CardCatalog {
             )
         ),
         CardTemplate(
-            id = "card_laurent_protege", name = "Đệ Tử Gia Tộc Laurent", region = Region.DEMACIA, type = CardType.UNIT,
-            cost = 3, basePower = 2, baseHealth = 4, keywords = setOf(Keyword.CHALLENGER),
-            description = "Thách Đấu. Kéo mục tiêu nguy hiểm của địch vào giao tranh."
+            id = "card_laurent_protege", name = "Kiếm Sư Laurent", region = Region.DEMACIA, type = CardType.UNIT,
+            cost = 3, basePower = 3, baseHealth = 4, keywords = setOf(Keyword.CHALLENGER),
+            description = "Thách Đấu.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
         ),
         CardTemplate(
             id = "card_radiant_guardian", name = "Vệ Binh Ánh Sáng", region = Region.DEMACIA, type = CardType.UNIT,
@@ -830,14 +856,154 @@ object CardCatalog {
         ),
         // --- QUẦN ĐẢO BÓNG ĐÊM (MAP 5★ FIORA & VIEGO) ---
         CardTemplate(
+            id = "card_battle_chef", name = "Đầu Bếp Chiến Trường", region = Region.DEMACIA, type = CardType.UNIT,
+            cost = 2, basePower = 1, baseHealth = 3, keywords = setOf(Keyword.SUPPORT),
+            description = "Hỗ Trợ: Ban +2|+2 cho đồng minh được hỗ trợ trong vòng này.",
+            supportPowerBonus = 2, supportHealthBonus = 2,
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_vanguard_defender", name = "Binh Tiên Phong", region = Region.DEMACIA, type = CardType.UNIT,
+            cost = 3, basePower = 2, baseHealth = 2, keywords = setOf(Keyword.CHALLENGER),
+            description = "Thách Đấu. Khi đồng minh khác được triệu hồi, ban cho ta +1|+1.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_frenzied_skitterer", name = "Nhện Điên Cuồng", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 3, basePower = 3, baseHealth = 3, keywords = setOf(Keyword.FEARSOME),
+            description = "Đáng Sợ. Xuất Trận: Ban +1|+0 cho các Nhện đồng minh khác và giảm -1|-0 kẻ địch trong vòng này.",
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_arachnoid_horror", name = "Nhện Đáng Sợ", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 2, basePower = 3, baseHealth = 2, keywords = setOf(Keyword.FEARSOME),
+            description = "Đáng Sợ.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_crawling_sensation", name = "Cảm Giác Kỳ Lạ", region = Region.SHADOW_ISLES, type = CardType.SPELL,
+            cost = 1, spellSpeed = SpellSpeed.SLOW,
+            description = "Triệu hồi 2 Nhện (1|1).",
+            effectType = CardEffectType.SUMMON_SPIDERS, effectValue = 2,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.NONE,
+                targetSide = TargetSide.ALLY,
+                targetCount = 0,
+                scope = EffectScope.NONE
+            ),
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_skittering_recluse", name = "Quái Thú Chết Chóc", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 3, basePower = 2, baseHealth = 2, keywords = setOf(Keyword.FEARSOME),
+            description = "Đáng Sợ. Xuất Trận (Kỹ Năng): Gây 1 sát thương lên tất cả kẻ địch và Nhà Chính địch.",
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "skill_skittering_recluse", name = "Nọc Độc Quái Thú", region = Region.SHADOW_ISLES, type = CardType.SPELL,
+            cost = 0, spellSpeed = SpellSpeed.SKILL,
+            description = "Kỹ Năng: Gây 1 sát thương lên tất cả kẻ địch và Nhà Chính địch.",
+            effectType = CardEffectType.SKITTERING_RECLUSE_SKILL, effectValue = 1,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.NONE,
+                targetSide = TargetSide.ENEMY,
+                targetCount = 0,
+                scope = EffectScope.ALL_ENEMIES
+            ),
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_evershade_stalker", name = "Bóng Đêm Bao Trùm", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 5, basePower = 4, baseHealth = 3, keywords = setOf(Keyword.ELUSIVE, Keyword.NIGHTFALL),
+            description = "Huyền Ảo. Chạng Vạng: Triệu hồi 1 bản sao Cảm Tử của Quái Thú Chết Chóc (không kích hoạt Kỹ Năng).",
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_old_timer", name = "Lão Ngư Vô Lo", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 2, basePower = 2, baseHealth = 1, keywords = emptySet(),
+            description = "Khi chết: Triệu hồi 1 Hiểm Họa Biển Sâu (4|4) có Cảm Tử.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_abyssal_horror", name = "Hiểm Họa Biển Sâu", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 4, basePower = 4, baseHealth = 4, keywords = setOf(Keyword.EPHEMERAL),
+            description = "Cảm Tử.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_ephemeral_copy_spell", name = "Phân Thân Hư Ảnh", region = Region.SHADOW_ISLES, type = CardType.SPELL,
+            cost = 2, spellSpeed = SpellSpeed.FAST,
+            description = "Triệu hồi 1 bản sao Cảm Tử 1|1 của 1 đồng minh.",
+            effectType = CardEffectType.SUMMON_EPHEMERAL_COPY_1_1,
+            targeting = CardTargetingSpec(TargetType.UNIT, TargetSide.ALLY, 1, scope = EffectScope.SINGLE_TARGET),
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_antler_hound", name = "Nai Sừng", region = Region.DEMACIA, type = CardType.UNIT,
+            cost = 2, basePower = 3, baseHealth = 2, keywords = setOf(Keyword.SCOUT),
+            description = "Trinh Sát.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
             id = "card_fiora", name = "Fiora", region = Region.DEMACIA, type = CardType.CHAMPION,
-            cost = 3, basePower = 9, baseHealth = 9,
-            keywords = setOf(Keyword.CHALLENGER),
-            description = "Thách Đấu. Khi tiêu diệt được 4 quân địch, lập tức phá hủy Nhà Chính đối phương.",
+            cost = 4, basePower = 6, baseHealth = 6, keywords = setOf(Keyword.CHALLENGER),
+            description = "Thách Đấu. Khi tiêu diệt 2 kẻ địch: Thăng Cấp. Khi tiêu diệt 4 kẻ địch: Lập tức phá hủy Nhà Chính đối phương.",
             isChampion = true,
             levelUpRequirementText = "Tiêu diệt 2 kẻ địch để Thăng Cấp; tiêu diệt 4 kẻ địch để lập tức thắng trận.",
             levelUpPowerBonus = 1, levelUpHealthBonus = 1,
             isCollectibleReward = false, rarity = Rarity.EPIC
+        ),
+        CardTemplate(
+            id = "card_riposte", name = "Phản Đòn Của Fiora", region = Region.DEMACIA, type = CardType.SPELL,
+            cost = 4, spellSpeed = SpellSpeed.BURST,
+            description = "Ban Lá Chắn và +3|+0 cho 1 đồng minh trong vòng này.",
+            effectType = CardEffectType.RIPOSTE_BUFF, effectValue = 3,
+            targeting = CardTargetingSpec(TargetType.UNIT, TargetSide.ALLY, 1, scope = EffectScope.SINGLE_TARGET),
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_rangers_resolve", name = "Quyết Tâm Của Viễn Binh", region = Region.DEMACIA, type = CardType.SPELL,
+            cost = 1, spellSpeed = SpellSpeed.BURST,
+            description = "Ban Kiên Cường cho toàn bộ đồng minh trong vòng này.",
+            effectType = CardEffectType.RANGERS_RESOLVE_BUFF,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.NONE,
+                targetSide = TargetSide.ALLY,
+                targetCount = 0,
+                scope = EffectScope.ALL_ALLIES
+            ),
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_soul_shepherd", name = "Kẻ Dẫn Dắt Linh Hồn", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 2, basePower = 2, baseHealth = 3, keywords = emptySet(),
+            description = "Khi triệu hồi 1 đồng minh Cảm Tử, ban cho nó +1|+1.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_shark_chariot", name = "Cá Mập Chiến Xa", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 2, basePower = 3, baseHealth = 1, keywords = setOf(Keyword.EPHEMERAL, Keyword.CANT_BLOCK),
+            description = "Cảm Tử, Không Thể Chặn Đòn. Khi một đồng minh Cảm Tử tấn công, hồi sinh ta từ nghĩa địa đang tham gia tấn công.",
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_stygian_onlooker", name = "Điểu Styx", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 1, basePower = 2, baseHealth = 1, keywords = setOf(Keyword.FEARSOME, Keyword.NIGHTFALL),
+            description = "Đáng Sợ. Chạng Vạng: Ban cho ta +2|+0 trong vòng này.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_pesky_specter", name = "Ma Phiền Toái", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 0, basePower = 2, baseHealth = 2, keywords = setOf(Keyword.EPHEMERAL),
+            description = "Cảm Tử. Khi chết: Tạo 2 bản sao của ta vào bộ bài đối thủ.",
+            isCollectibleReward = false, rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_stirred_spirits", name = "Linh Hồn Say Xỉn", region = Region.SHADOW_ISLES, type = CardType.UNIT,
+            cost = 1, basePower = 2, baseHealth = 1, keywords = setOf(Keyword.EPHEMERAL, Keyword.SUPPORT),
+            description = "Cảm Tử. Hỗ Trợ: Ban +2|+0 và Cảm Tử cho đồng minh được hỗ trợ trong vòng này.",
+            supportPowerBonus = 2, supportKeyword = Keyword.EPHEMERAL,
+            isCollectibleReward = false, rarity = Rarity.COMMON
         ),
         CardTemplate(
             id = "card_laurent_bladekeeper", name = "Người Giữ Gươm Laurent", region = Region.DEMACIA, type = CardType.UNIT,
@@ -877,13 +1043,21 @@ object CardCatalog {
         ),
         CardTemplate(
             id = "card_viego", name = "Viego", region = Region.SHADOW_ISLES, type = CardType.CHAMPION,
-            cost = 6, basePower = 6, baseHealth = 5,
+            cost = 6, basePower = 6, baseHealth = 6,
             keywords = setOf(Keyword.FEARSOME),
             description = "Đáng Sợ. Mỗi vòng, lần đầu đồng minh khác hy sinh, triệu hồi 1 Màn Sương Xâm Chiếm. Lv2 Đầu Vòng: Chiếm vĩnh viễn kẻ địch mạnh nhất (hoặc tiêu diệt nếu là Anh Hùng).",
             isChampion = true,
             levelUpRequirementText = "Ta đã thấy các đồng minh hy sinh có tổng cộng 20+ Sức Mạnh.",
-            levelUpPowerBonus = 1, levelUpHealthBonus = 1,
+            levelUpPowerBonus = 1, levelUpHealthBonus = 2,
             isCollectibleReward = false, rarity = Rarity.EPIC
+        ),
+        CardTemplate(
+            id = "card_despair", name = "Tuyệt Vọng Của Viego", region = Region.SHADOW_ISLES, type = CardType.SPELL,
+            cost = 4, spellSpeed = SpellSpeed.SLOW,
+            description = "Gây sát thương lên Nhà Chính địch bằng Sức Mạnh của 1 đồng minh, sau đó tiêu diệt đồng minh đó.",
+            effectType = CardEffectType.VIEGO_DESPAIR,
+            targeting = CardTargetingSpec(TargetType.UNIT, TargetSide.ALLY, 1, scope = EffectScope.SINGLE_TARGET),
+            isCollectibleReward = false, rarity = Rarity.RARE
         ),
         CardTemplate(
             id = "card_encroaching_mist", name = "Màn Sương Xâm Chiếm", region = Region.SHADOW_ISLES, type = CardType.UNIT,
@@ -931,7 +1105,7 @@ object CardCatalog {
         ),
         CardTemplate(
             id = "card_camavoran_dragon", name = "Rồng Camavor", region = Region.SHADOW_ISLES, type = CardType.UNIT,
-            cost = 4, basePower = 4, baseHealth = 4,
+            cost = 4, basePower = 6, baseHealth = 6,
             keywords = setOf(Keyword.OVERWHELM, Keyword.FEARSOME),
             description = "Rồng, Áp Đảo, Đáng Sợ. Phải hy sinh 1 đồng minh để ra sân. Khi tiêu diệt kẻ địch, hút 1 máu từ Nhà Chính đối phương.",
             targeting = CardTargetingSpec(
@@ -1198,6 +1372,8 @@ object CardCatalog {
         "card_garen" -> "card_single_combat"
         "card_ashe" -> "card_flash_freeze"
         "card_karma" -> "card_time_trick"
+        "card_fiora" -> "card_riposte"
+        "card_viego" -> "card_despair"
         else -> null
     }
 

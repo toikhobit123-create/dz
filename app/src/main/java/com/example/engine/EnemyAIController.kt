@@ -1,5 +1,6 @@
 package com.example.engine
 
+import com.example.model.CardCatalog
 import com.example.model.CardEffectType
 import com.example.model.CardTemplate
 import com.example.model.CardType
@@ -369,6 +370,19 @@ object EnemyAIController {
                         true
                     } else false
                 }
+                CardEffectType.RIPOSTE_BUFF -> {
+                    val target = (threatenedHighValueUnit ?: findThreatenedAiUnit(state, maxOf(3.5, spell.cost * 1.1)))
+                        ?.takeIf { it.template.type != CardType.LANDMARK && !it.hasBarrier }
+                    if (target != null) {
+                        chosenTargetId = target.instanceId
+                        true
+                    } else false
+                }
+                CardEffectType.RANGERS_RESOLVE_BUFF -> {
+                    val nonLandmarks = state.enemyBoard.filter { it.template.type != CardType.LANDMARK }
+                    nonLandmarks.any { !it.keywords.contains(Keyword.TOUGH) } &&
+                        (threatenedHighValueUnit != null || isInCombat || nonLandmarks.size >= 2)
+                }
                 else -> false
             }
         }
@@ -472,11 +486,12 @@ object EnemyAIController {
             if (bestUnit != null && CombatSimulator.playValue(bestUnit, state) > 0.0) {
                 val sacId = if (bestUnit.requiresAllySacrificeOnPlay) pickExpendableAiSacrifice(state)?.instanceId else null
                 val summoned = CombatEngine.summonEnemyUnitFromPool(
-                    state = state,
+                    state = state.copy(enemyCardsPlayedThisRound = state.enemyCardsPlayedThisRound + 1),
                     chosen = bestUnit,
                     spendMana = bestUnit.cost,
                     logs = logs,
-                    sacrificeTargetId = sacId
+                    sacrificeTargetId = sacId,
+                    removeFromHand = true
                 )
                 return CombatEngine.checkGameOver(
                     summoned.copy(
@@ -592,9 +607,10 @@ object EnemyAIController {
                 CombatSimulator.threatScore(worstSim.first, state) >= atkScore
             if (favorableTrade) return@filter true
 
+            if (atk.keywords.contains(Keyword.EPHEMERAL) && atk.effectivePower > 0) return@filter true
+
             // 2.5. Viego Aggro: ưu tiên gây sát thương Nhà Chính (Cảm Tử tự nổ, Áp Đảo / Đáng Sợ xuyên giáp)
             if (viegoAggro) {
-                if (atk.keywords.contains(Keyword.EPHEMERAL) && atk.effectivePower > 0) return@filter true
                 if (atk.template.id != "card_viego" &&
                     worstSim != null &&
                     worstSim.second.damageToDefenderNexus > 0
@@ -620,7 +636,8 @@ object EnemyAIController {
 
         // 1. AI Lurk
         val hasLurkAttacker = s.enemyBoard.any { chosenIds.contains(it.instanceId) && !it.isSilenced && it.keywords.contains(Keyword.LURK) }
-        val topEnemyIsLurk = s.enemyDrawPool.firstOrNull()?.keywords?.contains(Keyword.LURK) == true
+        val topEnemyCard = s.enemyDrawPile.firstOrNull() ?: s.enemyDrawPool.firstOrNull()
+        val topEnemyIsLurk = topEnemyCard?.keywords?.contains(Keyword.LURK) == true
         if (!s.enemyLurkTriggeredThisRound && hasLurkAttacker && topEnemyIsLurk) {
             s = s.copy(
                 enemyLurkTriggeredThisRound = true,
@@ -698,17 +715,44 @@ object EnemyAIController {
                 aiChallenges[atkId] = target.instanceId
                 availablePlayerTargets.remove(target)
                 logs.add("${atk.template.name} kéo ${target.template.name} vào chặn!")
-                if (isChallenger && isFioraShowdown) {
-                    s = CombatEngine.grantEnemyChallengerShowdownBuff(s, atkId, logs)
+            }
+            if (isChallenger && isFioraShowdown) {
+                s = CombatEngine.grantEnemyChallengerShowdownBuff(s, atkId, logs)
+            }
+        }
+
+        // Hồi sinh Cá Mập Chiến Xa của địch nếu có quân Cảm Tử tấn công
+        var effectiveChosenIds = chosenIds
+        if (s.enemyDeadSharkChariots > 0 &&
+            chosenIds.any { id ->
+                val u = s.enemyBoard.find { it.instanceId == id }
+                u != null && !u.isSilenced && u.keywords.contains(Keyword.EPHEMERAL)
+            } &&
+            s.enemyBoard.size < 6
+        ) {
+            val reviveCount = minOf(s.enemyDeadSharkChariots, 6 - s.enemyBoard.size)
+            val sharkTmpl = CardCatalog.getCard("card_shark_chariot")
+            val revivedIds = mutableListOf<String>()
+            repeat(reviveCount) {
+                val beforeIds = s.enemyBoard.map { it.instanceId }.toSet()
+                s = CombatEngine.summonEnemyUnitFromPool(s, sharkTmpl, spendMana = 0, logs = logs)
+                val addedId = s.enemyBoard.firstOrNull { it.instanceId !in beforeIds }?.instanceId
+                if (addedId != null) {
+                    revivedIds += addedId
                 }
+            }
+            if (revivedIds.isNotEmpty()) {
+                s = s.copy(enemyDeadSharkChariots = maxOf(0, s.enemyDeadSharkChariots - revivedIds.size))
+                effectiveChosenIds = (chosenIds + revivedIds).distinct().take(6)
+                logs.add("Cá Mập Chiến Xa (${revivedIds.size}) của địch hồi sinh từ nghĩa địa tham gia tấn công!")
             }
         }
 
         // Kích hoạt Sức Mạnh Chòm Sao (vd: Anivia 6★ Tường Băng) SAU pow tấn công/Thách Đấu của bot
         // để đảm bảo khi xác nhận thủ, kẻ địch mạnh nhất (như Fiora) bị Đóng Băng về 0 sát thương.
-        s = CombatEngine.applyEnemyAttackConstellationPowers(s, chosenIds, logs)
+        s = CombatEngine.applyEnemyAttackConstellationPowers(s, effectiveChosenIds, logs)
 
-        logs.add("Địch tấn công với ${chosenIds.size} quân! Hãy chọn quân chặn.")
+        logs.add("Địch tấn công với ${effectiveChosenIds.size} quân! Hãy chọn quân chặn.")
         var attackState = s.copy(
             enemyHasAttackToken = false,
             playerInitiatedCombat = false,
@@ -720,7 +764,7 @@ object EnemyAIController {
             phase = CombatPhase.COMBAT_DECLARE_BLOCK_PHASE,
             priorityHolder = PriorityHolder.ENEMY,
             consecutivePasses = 0,
-            attackingUnitIds = chosenIds,
+            attackingUnitIds = effectiveChosenIds,
             blockPairings = aiChallenges,
             confirmedBlockedAttackerIds = aiChallenges.keys.toSet(),
             challengedPairings = emptyMap(),
@@ -1018,6 +1062,56 @@ object EnemyAIController {
                 }
                 CardEffectType.PREDICT_DRAW,
                 CardEffectType.PLANT_PUFFCAPS -> return spell to null
+                CardEffectType.SUMMON_SPIDERS -> {
+                    if (state.enemyBoard.size <= 4) return spell to null
+                }
+                CardEffectType.RANGERS_RESOLVE_BUFF -> {
+                    val nonLandmarks = state.enemyBoard.filter { it.template.type != CardType.LANDMARK }
+                    if (nonLandmarks.size >= 2 && nonLandmarks.any { !it.keywords.contains(Keyword.TOUGH) }) {
+                        return spell to null
+                    }
+                }
+                CardEffectType.RIPOSTE_BUFF -> {
+                    if (state.enemyHasAttackToken) {
+                        val candidate = state.enemyBoard
+                            .filter { it.template.type != CardType.LANDMARK && !it.hasBarrier }
+                            .maxByOrNull { CombatSimulator.threatScore(it, state) }
+                        if (candidate != null) return spell to candidate.instanceId
+                    }
+                }
+                CardEffectType.SUMMON_EPHEMERAL_COPY_1_1 -> {
+                    if (state.enemyBoard.size < 6) {
+                        val prioritySummonIds = setOf(
+                            "card_fading_icon",
+                            "card_old_timer",
+                            "card_camavoran_soldier",
+                            "card_invasive_hydravine",
+                            "card_skittering_recluse",
+                            "card_frenzied_skitterer"
+                        )
+                        val copyTarget = state.enemyBoard
+                            .filter { it.template.type != CardType.LANDMARK }
+                            .maxByOrNull { u ->
+                                (if (u.template.id in prioritySummonIds) 100.0 else 0.0) +
+                                    CombatSimulator.threatScore(u, state)
+                            }
+                        if (copyTarget != null) return spell to copyTarget.instanceId
+                    }
+                }
+                CardEffectType.VIEGO_DESPAIR -> {
+                    val sacrificeOrLethal = state.enemyBoard
+                        .filter { it.template.type != CardType.LANDMARK && it.strikePower > 0 }
+                        .maxByOrNull { u ->
+                            u.strikePower * 2.0 + if (u.keywords.contains(Keyword.EPHEMERAL)) 4.0 else 0.0
+                        }
+                    if (sacrificeOrLethal != null &&
+                        (sacrificeOrLethal.strikePower >= state.playerNexusHp ||
+                            sacrificeOrLethal.strikePower >= 4 ||
+                            (viegoAggro && sacrificeOrLethal.strikePower >= 2))
+                    ) {
+                        return spell to sacrificeOrLethal.instanceId
+                    }
+                }
                 else -> {}
             }
         }
@@ -1130,6 +1224,35 @@ object EnemyAIController {
                     }
                     if (pair != null) return spell to "${pair.first.instanceId}|${pair.second.instanceId}"
                 }
+                CardEffectType.RIPOSTE_BUFF -> {
+                    val candidate = state.enemyBoard
+                        .filter {
+                            it.template.type != CardType.LANDMARK &&
+                                !it.hasBarrier &&
+                                (state.blockPairings.values.contains(it.instanceId) || state.attackingUnitIds.contains(it.instanceId))
+                        }
+                        .maxByOrNull { CombatSimulator.threatScore(it, state) }
+                        ?: findThreatenedAiUnit(state, maxOf(3.5, spell.cost * 1.1))
+                            ?.takeIf { it.template.type != CardType.LANDMARK && !it.hasBarrier }
+                    if (candidate != null) return spell to candidate.instanceId
+                }
+                CardEffectType.RANGERS_RESOLVE_BUFF -> {
+                    val combatNonLandmarks = state.enemyBoard.filter {
+                        it.template.type != CardType.LANDMARK &&
+                            (state.blockPairings.values.contains(it.instanceId) || state.attackingUnitIds.contains(it.instanceId))
+                    }
+                    if (combatNonLandmarks.size >= 2 && combatNonLandmarks.any { !it.keywords.contains(Keyword.TOUGH) }) {
+                        return spell to null
+                    }
+                }
+                CardEffectType.SUMMON_EPHEMERAL_COPY_1_1 -> {
+                    if (state.enemyBoard.size < 6 && playerIsAttacking) {
+                        val copyTarget = state.enemyBoard
+                            .filter { it.template.type != CardType.LANDMARK }
+                            .maxByOrNull { CombatSimulator.threatScore(it, state) }
+                        if (copyTarget != null) return spell to copyTarget.instanceId
+                    }
+                }
                 else -> {}
             }
         }
@@ -1167,6 +1290,7 @@ object EnemyAIController {
             enemySpellMana = (spellAvail - spellUsed).coerceIn(0, 3),
             enemyMana = (regularAvail - unitUsed).coerceIn(0, 10),
             enemyHand = CombatEngine.removeFirstTemplate(state.enemyHand, spell.id),
+            enemyCardsPlayedThisRound = state.enemyCardsPlayedThisRound + 1,
             enemyFastSpellUsedInCombat = state.enemyFastSpellUsedInCombat || usedFastInCombat,
             enemyCastBurstInBlock = state.enemyCastBurstInBlock || castBurstInBlock
         )

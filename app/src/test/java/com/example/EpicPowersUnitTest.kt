@@ -288,7 +288,10 @@ class EpicPowersUnitTest {
         val s1NextRound = CombatEngine.applyRoundStartHooks(s1.copy(round = 3), isGameStart = false)
         val discountedAstral = s1NextRound.playerHand.find { it.instanceId == astral.instanceId }
         assertNotNull(discountedAstral)
-        assertEquals(maxOf(0, astral.effectiveCost - 2), discountedAstral!!.effectiveCost)
+        val extraItemCostReduction = discountedAstral!!.attachedItems
+            .drop(astral.attachedItems.size)
+            .sumOf { it.costReduction }
+        assertEquals(maxOf(0, astral.effectiveCost - 2 - extraItemCostReduction), discountedAstral.effectiveCost)
         // P0232 creates fleeting countdown landmark + advances summoned countdown landmarks by 2
         assertTrue(s1.playerHand.any { it.isFleeting && it.template.type == CardType.LANDMARK && it.template.countdownRounds > 0 })
 

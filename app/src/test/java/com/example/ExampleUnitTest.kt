@@ -1831,4 +1831,136 @@ class ExampleUnitTest {
         // Mystic Shot (2 dmg) killed e_unit (2 hp) before combat resolution hit Player Nexus
         assertEquals(30, blkWindowState.playerNexusHp)
     }
+
+    @Test
+    fun `shadowIsles5Star_fioraAndViego_deckLimitsDeadlyAndNewMechanicsWork`() {
+        val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
+        assertEquals(14, adv.mapNodes.size)
+
+        // 1. Viego (B197): 7 lá x 3 bản = 21 lá, không có Màn Sương Xâm Chiếm trong bộ bài rút
+        val viegoNode = adv.mapNodes.last()
+        assertEquals("s5_viego", viegoNode.id)
+        assertEquals(60, viegoNode.enemyMaxHp)
+        assertEquals(5, viegoNode.enemyStartingMana)
+        assertFalse(viegoNode.enemyDeckCardIds.contains("card_encroaching_mist"))
+
+        val dummyRun = RunState(
+            runId = "test_run",
+            championId = "champ_garen",
+            adventureId = adv.id,
+            currentNodeId = "s5_start",
+            currentNexusHp = 30,
+            maxNexusHp = 30,
+            gold = 100,
+            rerollsRemaining = 2,
+            runDeck = listOf(DeckCardEntry("card_garen", 2), DeckCardEntry("card_cithria", 6))
+        )
+        val viegoCombat = CombatEngine.startCombat(dummyRun, viegoNode)
+        // Viego được triệu hồi lúc Game Start: 6|6 + Chí Tử (+50% làm tròn lên) = 9|9
+        val boardViego = viegoCombat.enemyBoard.first { it.template.id == "card_viego" }
+        assertEquals(9, boardViego.power)
+        assertEquals(9, boardViego.health)
+        // 21 lá tổng - 4 lá trên tay khởi đầu = 17 lá còn lại trong bộ bài rút
+        assertEquals(17, viegoCombat.enemyDrawPile.size)
+
+        // 2. Fiora (B278): triệu hồi lúc Game Start (6|6 -> Chí Tử 9|9)
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
+        val fioraCombat = CombatEngine.startCombat(dummyRun, fioraNode)
+        val boardFiora = fioraCombat.enemyBoard.first { it.template.id == "card_fiora" }
+        assertEquals(9, boardFiora.power)
+        assertEquals(9, boardFiora.health)
+    }
+
+    @Test
+    fun `shadowIsles5Star_healerNodesAndChampionItemChest_workInViewModel`() = runTest(testDispatcher) {
+        val repo = GameRepository(FakeGameDao(), testDispatcher)
+        repo.ensureSeeded()
+        val vm = GameViewModel(repo)
+        advanceUntilIdle()
+
+        vm.startAdventure("adv_shadow_isles_5star")
+        advanceUntilIdle()
+
+        val initialRun = vm.uiState.value.activeRun!!
+        val maxHp = initialRun.maxNexusHp
+
+        // 1. s5_heal_1: +10 fixed HP
+        vm.selectMapNode("s5_b204")
+        val afterB204 = initialRun.copy(
+            currentNodeId = "s5_b118",
+            completedNodeIds = initialRun.completedNodeIds + listOf("s5_b204", "s5_b118"),
+            currentNexusHp = 20
+        )
+        // Simulate progression right before s5_heal_1
+        vm.abandonSavedRun()
+        advanceUntilIdle()
+
+        // Test all 3 Shadow Isles healer nodes and champion item chest via ViewModel state progression
+        vm.startAdventure("adv_shadow_isles_5star")
+        advanceUntilIdle()
+        val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
+        assertTrue(adv.mapNodes.first { it.id == "s5_heal_1" }.healAmount == 10)
+        assertTrue(adv.mapNodes.first { it.id == "s5_heal_2" }.isFullHeal)
+        assertTrue(adv.mapNodes.first { it.id == "s5_heal_3" }.healAmount == 15)
+        assertTrue(adv.mapNodes.first { it.id == "s5_champ_item" }.isChampionItemNode)
+
+        // Check s5_heal_1 (+10)
+        vm.applyRunAndSelectForTest(
+            afterB204.copy(currentNexusHp = 18, maxNexusHp = maxHp),
+            "s5_heal_1"
+        )
+        assertEquals(AppScreen.Healer, vm.uiState.value.screen)
+        vm.healAtHealer()
+        advanceUntilIdle()
+        assertEquals(minOf(maxHp, 28), vm.uiState.value.activeRun!!.currentNexusHp)
+        assertEquals(AppScreen.AdventureMap, vm.uiState.value.screen)
+
+        // Check s5_heal_2 (100% full heal)
+        val beforeHeal2 = vm.uiState.value.activeRun!!.copy(
+            currentNodeId = "s5_fiora",
+            completedNodeIds = vm.uiState.value.activeRun!!.completedNodeIds + listOf("s5_b277", "s5_fiora"),
+            currentNexusHp = 7
+        )
+        vm.applyRunAndSelectForTest(beforeHeal2, "s5_heal_2")
+        assertEquals(AppScreen.Healer, vm.uiState.value.screen)
+        vm.healAtHealer()
+        advanceUntilIdle()
+        assertEquals(maxHp, vm.uiState.value.activeRun!!.currentNexusHp)
+
+        // Check s5_champ_item (3 champion items -> attaches directly to champion card)
+        val beforeChampChest = vm.uiState.value.activeRun!!.copy(
+            currentNodeId = "s5_b184",
+            completedNodeIds = vm.uiState.value.activeRun!!.completedNodeIds + "s5_b184"
+        )
+        vm.applyRunAndSelectForTest(beforeChampChest, "s5_champ_item")
+        assertEquals(AppScreen.ItemChest, vm.uiState.value.screen)
+        assertEquals(
+            listOf("item_titan_crest", "item_warmog_blessing", "item_mana_vitality"),
+            vm.uiState.value.chestChampionItemOptions.map { it.id }
+        )
+        vm.applyChampionChestItem("item_mana_vitality")
+        advanceUntilIdle()
+        val afterChampChestRun = vm.uiState.value.activeRun!!
+        assertEquals(AppScreen.AdventureMap, vm.uiState.value.screen)
+        assertTrue(afterChampChestRun.completedNodeIds.contains("s5_champ_item"))
+        val aniviaEntry = afterChampChestRun.runDeck.first { it.cardId == "card_anivia" }
+        assertTrue(aniviaEntry.attachedItemIds.contains("item_mana_vitality"))
+        assertTrue(vm.uiState.value.chestChampionItemOptions.isEmpty())
+
+        // Check s5_heal_3 (+15)
+        val beforeHeal3 = afterChampChestRun.copy(
+            currentNodeId = "s5_b178",
+            completedNodeIds = afterChampChestRun.completedNodeIds + listOf("s5_shop_2", "s5_b178"),
+            currentNexusHp = 12
+        )
+        vm.applyRunAndSelectForTest(beforeHeal3, "s5_heal_3")
+        vm.healAtHealer()
+        advanceUntilIdle()
+        assertEquals(minOf(maxHp, 27), vm.uiState.value.activeRun!!.currentNexusHp)
+    }
+
+    private fun GameViewModel.applyRunAndSelectForTest(run: RunState, nodeId: String) {
+        _uiState.value = _uiState.value.copy(activeRun = run, screen = AppScreen.AdventureMap)
+        selectMapNode(nodeId)
+    }
 }

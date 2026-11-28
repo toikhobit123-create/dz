@@ -133,6 +133,7 @@ data class GameUiState(
     val pendingShopItemIndex: Int? = null,
     val reinforcementOptions: List<CardCatalog.ReinforcementPackage> = emptyList(),
     val chestOfferedItem: ItemTemplate? = null,
+    val chestChampionItemOptions: List<ItemTemplate> = emptyList(),
     val narrativeEvent: NarrativeEventData? = null,
     val runRewardsSummary: RunRewardsSummary? = null,
     val pendingPostCombatNode: MapNode? = null,
@@ -270,7 +271,9 @@ class GameViewModel(
             it.copy(
                 combatState = null,
                 activeNodeIdInProgress = null,
-                pendingPostCombatNode = null
+                pendingPostCombatNode = null,
+                chestOfferedItem = null,
+                chestChampionItemOptions = emptyList()
             )
         }
         persistAndShowMap(run, "Khởi hành ${adventure.name} cùng ${champion.name}!")
@@ -418,14 +421,31 @@ class GameViewModel(
                 }
             }
             NodeType.ITEM_CHEST -> {
-                val item = CardCatalog.items.filter { it.rarity != Rarity.COMMON }.randomOrNull()
-                    ?: CardCatalog.items.random()
-                _uiState.update {
-                    it.copy(
-                        chestOfferedItem = item,
-                        activeNodeIdInProgress = node.id,
-                        screen = AppScreen.ItemChest
+                if (node.isChampionItemNode) {
+                    val champItems = listOf(
+                        CardCatalog.getItem("item_titan_crest"),
+                        CardCatalog.getItem("item_warmog_blessing"),
+                        CardCatalog.getItem("item_mana_vitality")
                     )
+                    _uiState.update {
+                        it.copy(
+                            chestOfferedItem = champItems.first(),
+                            chestChampionItemOptions = champItems,
+                            activeNodeIdInProgress = node.id,
+                            screen = AppScreen.ItemChest
+                        )
+                    }
+                } else {
+                    val item = CardCatalog.items.filter { it.rarity != Rarity.COMMON }.randomOrNull()
+                        ?: CardCatalog.items.random()
+                    _uiState.update {
+                        it.copy(
+                            chestOfferedItem = item,
+                            chestChampionItemOptions = emptyList(),
+                            activeNodeIdInProgress = node.id,
+                            screen = AppScreen.ItemChest
+                        )
+                    }
                 }
             }
             NodeType.NARRATIVE_EVENT -> {
@@ -689,8 +709,12 @@ class GameViewModel(
         val state = _uiState.value
         val run = state.activeRun ?: return
         val nodeId = state.activeNodeIdInProgress ?: return
-        val healAmt = maxOf(6, (run.maxNexusHp * 0.4f).toInt())
-        val healedHp = minOf(run.maxNexusHp, run.currentNexusHp + healAmt)
+        val node = AdventureCatalog.findAdventureOrNull(run.adventureId)?.mapNodes?.find { it.id == nodeId }
+        val healedHp = when {
+            node?.isFullHeal == true -> run.maxNexusHp
+            (node?.healAmount ?: 0) > 0 -> minOf(run.maxNexusHp, run.currentNexusHp + node!!.healAmount)
+            else -> minOf(run.maxNexusHp, run.currentNexusHp + maxOf(6, (run.maxNexusHp * 0.4f).toInt()))
+        }
         val updated = run.copy(currentNexusHp = healedHp)
         completeNodeAndReturnToMap(updated, nodeId, "Đã hồi phục Nhà Chính lên $healedHp/${run.maxNexusHp} Máu.")
     }
@@ -733,6 +757,20 @@ class GameViewModel(
         val updatedDeck = attachItemToCardInDeck(run.runDeck, cardId, item.id)
         val updated = run.copy(runDeck = updatedDeck)
         completeNodeAndReturnToMap(updated, nodeId, "Đã gắn ${item.name} cho ${CardCatalog.getCard(cardId).name}!")
+    }
+
+    fun applyChampionChestItem(itemId: String) {
+        val state = _uiState.value
+        val run = state.activeRun ?: return
+        val nodeId = state.activeNodeIdInProgress ?: return
+        val champCardId = CardCatalog.findChampionOrNull(run.championId)?.cardId
+            ?: run.runDeck.firstOrNull { CardCatalog.findCardOrNull(it.cardId)?.isChampion == true }?.cardId
+            ?: run.runDeck.firstOrNull()?.cardId
+            ?: return
+        val item = CardCatalog.getItem(itemId)
+        val updatedDeck = attachItemToCardInDeck(run.runDeck, champCardId, item.id)
+        val updated = run.copy(runDeck = updatedDeck)
+        completeNodeAndReturnToMap(updated, nodeId, "Đã gắn ${item.name} cho ${CardCatalog.getCard(champCardId).name}!")
     }
 
     fun chooseNarrativeOption(optionId: String) {
@@ -863,7 +901,14 @@ class GameViewModel(
             currentNodeId = nodeId,
             completedNodeIds = (run.completedNodeIds + nodeId).distinct()
         )
-        _uiState.update { it.copy(activeNodeIdInProgress = null, pendingShopItemIndex = null) }
+        _uiState.update {
+            it.copy(
+                activeNodeIdInProgress = null,
+                pendingShopItemIndex = null,
+                chestOfferedItem = null,
+                chestChampionItemOptions = emptyList()
+            )
+        }
         persistAndShowMap(updated, message)
     }
 

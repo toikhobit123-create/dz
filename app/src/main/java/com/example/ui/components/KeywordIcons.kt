@@ -53,6 +53,7 @@ fun keywordIconRes(keyword: Keyword): Int = when (keyword) {
     Keyword.FLEETING -> R.drawable.ic_kw_fleeting
     Keyword.ELEMENTAL -> R.drawable.ic_kw_elemental
     Keyword.DAYBREAK -> R.drawable.ic_kw_daybreak
+    Keyword.NIGHTFALL -> R.drawable.ic_kw_daybreak
     Keyword.SUPPORT -> R.drawable.ic_kw_support
 }
 

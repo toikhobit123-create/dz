@@ -547,6 +547,9 @@ internal fun resolveSingleSpellEffect(
                     roundTempPowerBuffs = nextPow,
                     roundTempKeywords = nextKws
                 )
+                s.enemyBoard.filter { it.template.type != CardType.LANDMARK }.map { it.instanceId }.forEach { id ->
+                    s = grantEnemyRoyalStrengthIfEligible(s, id, logs)
+                }
             }
         }
         CardEffectType.ASTRAL_DIFFUSION_EFFECT -> {
@@ -578,6 +581,9 @@ internal fun resolveSingleSpellEffect(
                         )
                     } else u
                 })
+                s.enemyBoard.filter { it.template.type != CardType.LANDMARK }.map { it.instanceId }.forEach { id ->
+                    s = grantEnemyRoyalStrengthIfEligible(s, id, logs)
+                }
             }
         }
         CardEffectType.STANCE_SWAP_EFFECT -> {
@@ -614,6 +620,8 @@ internal fun resolveSingleSpellEffect(
                 }
                 if (sourceIsPlayer) {
                     s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
+                } else {
+                    s = grantEnemyRoyalStrengthIfEligible(s, chosen.instanceId, logs)
                 }
                 logs.add("${card.name} ban +$boost|+$boost và Áp Đảo cho ${chosen.template.name}!")
             }
@@ -633,6 +641,11 @@ internal fun resolveSingleSpellEffect(
                 } else u
             }
             s = if (sourceIsPlayer) s.copy(playerBoard = updatedBoard) else s.copy(enemyBoard = updatedBoard)
+            if (!sourceIsPlayer && boost > 0) {
+                s.enemyBoard.filter { it.template.type != CardType.LANDMARK }.map { it.instanceId }.forEach { id ->
+                    s = grantEnemyRoyalStrengthIfEligible(s, id, logs)
+                }
+            }
         }
         CardEffectType.FREE_ATTACK -> {
             val ownBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
@@ -758,6 +771,9 @@ internal fun resolveSingleSpellEffect(
                         roundTempHealthBuffs = nextHp
                     )
                 }
+                if (!sourceIsPlayer) {
+                    s = grantEnemyRoyalStrengthIfEligible(s, chosen.instanceId, logs)
+                }
                 logs.add("${card.name}: Trao +0|+$hpGain cho ${chosen.template.name} trong vòng này!")
             } else if (targetUnitId != null) {
                 logs.add("${card.name} bị mất mục tiêu phần buff trên sân!")
@@ -822,6 +838,9 @@ internal fun resolveSingleSpellEffect(
                     } else u
                 }
                 s = if (sourceIsPlayer) s.copy(playerBoard = updated) else s.copy(enemyBoard = updated)
+                if (!sourceIsPlayer) {
+                    s = grantEnemyRoyalStrengthIfEligible(s, target.instanceId, logs)
+                }
                 logs.add("${card.name} ban +8|+4 cho ${target.template.name}!")
             }
             if (sourceIsPlayer) {
@@ -842,6 +861,126 @@ internal fun resolveSingleSpellEffect(
                         candidateInstanceIds = s.playerHand.map { it.instanceId }
                     )
                 )
+            }
+        }
+        CardEffectType.RIPOSTE_BUFF -> {
+            val boost = maxOf(1, card.effectValue)
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val chosen = targetUnitId?.let { id -> allyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK } }
+                ?: allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.effectivePower }
+            if (targetUnitId != null && chosen == null) {
+                logs.add("${card.name} bị mất mục tiêu nên vô hiệu!")
+            } else if (chosen != null) {
+                if (targetUnitId != null) {
+                    s = triggerFatedOnTarget(s, chosen.instanceId, sourceIsPlayer = sourceIsPlayer, logs = logs)
+                }
+                val nextPow = s.roundTempPowerBuffs + (chosen.instanceId to ((s.roundTempPowerBuffs[chosen.instanceId] ?: 0) + boost))
+                val nextKws = if (!chosen.keywords.contains(Keyword.BARRIER)) {
+                    s.roundTempKeywords + (chosen.instanceId to ((s.roundTempKeywords[chosen.instanceId] ?: emptySet()) + Keyword.BARRIER))
+                } else s.roundTempKeywords
+                val curBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+                val updatedBoard = curBoard.map { u ->
+                    if (u.instanceId == chosen.instanceId) {
+                        RoundEngine.applyPluckyPoroEmpowerment(
+                            u.copy(
+                                power = u.power + boost,
+                                hasBarrier = true,
+                                keywords = u.keywords + Keyword.BARRIER
+                            )
+                        )
+                    } else u
+                }
+                s = if (sourceIsPlayer) {
+                    s.copy(playerBoard = updatedBoard, roundTempPowerBuffs = nextPow, roundTempKeywords = nextKws)
+                } else {
+                    s.copy(enemyBoard = updatedBoard, roundTempPowerBuffs = nextPow, roundTempKeywords = nextKws)
+                }
+                if (sourceIsPlayer) {
+                    s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
+                } else {
+                    s = grantEnemyRoyalStrengthIfEligible(s, chosen.instanceId, logs)
+                }
+                logs.add("${card.name} ban Lá Chắn và +$boost|+0 cho ${chosen.template.name} trong vòng này!")
+            }
+        }
+        CardEffectType.RANGERS_RESOLVE_BUFF -> {
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val nextKws = s.roundTempKeywords.toMutableMap()
+            val updatedBoard = allyBoard.map { u ->
+                if (u.template.type != CardType.LANDMARK) {
+                    if (!u.keywords.contains(Keyword.TOUGH)) {
+                        nextKws[u.instanceId] = (nextKws[u.instanceId] ?: emptySet()) + Keyword.TOUGH
+                    }
+                    u.copy(keywords = u.keywords + Keyword.TOUGH)
+                } else u
+            }
+            s = if (sourceIsPlayer) {
+                s.copy(playerBoard = updatedBoard, roundTempKeywords = nextKws)
+            } else {
+                s.copy(enemyBoard = updatedBoard, roundTempKeywords = nextKws)
+            }
+            if (sourceIsPlayer) {
+                s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
+            }
+            logs.add("${card.name} ban Kiên Cường cho toàn bộ đồng minh trong vòng này!")
+        }
+        CardEffectType.SUMMON_SPIDERS -> {
+            val count = maxOf(1, card.effectValue)
+            val spiderTmpl = CardCatalog.getCard("card_spiderling")
+            repeat(count) {
+                if (sourceIsPlayer && s.playerBoard.size < 6) {
+                    s = summonPlayerUnit(s, RoundEngine.createHandInstance(spiderTmpl, isCreated = true), logs, rng = activeRng).first
+                } else if (!sourceIsPlayer && s.enemyBoard.size < 6) {
+                    s = summonEnemyUnitFromPool(s, spiderTmpl, spendMana = 0, logs = logs, rng = activeRng)
+                }
+            }
+            logs.add("${card.name} triệu hồi $count Nhện (1|1)!")
+        }
+        CardEffectType.SUMMON_EPHEMERAL_COPY_1_1 -> {
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val target = targetUnitId?.let { id -> allyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK } }
+                ?: allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.effectivePower }
+            if (targetUnitId != null && target == null) {
+                logs.add("${card.name} bị mất mục tiêu nên vô hiệu!")
+            } else if (target != null) {
+                if (allyBoard.size >= 6) {
+                    logs.add("Hàng chờ đã đầy, không thể tạo bản sao Cảm Tử của ${target.template.name}!")
+                } else {
+                    s = summonEphemeralCopy11(s, target.instanceId, forPlayer = sourceIsPlayer, logs = logs, rng = activeRng)
+                }
+            }
+        }
+        CardEffectType.SKITTERING_RECLUSE_SKILL -> {
+            if (sourceIsPlayer) {
+                s.enemyBoard.toList().forEach { enemy ->
+                    s = CombatResolutionEngine.damageUnit(s, enemy.instanceId, isEnemy = true, damage = dmg, isSpell = true, fromAllyEffect = false, logs = logs, rng = activeRng)
+                }
+                s = CombatResolutionEngine.dealDamageToEnemyNexus(s, dmg, logs)
+                logs.add("${card.name} gây $dmg sát thương lên toàn bộ kẻ địch & Nhà Chính địch!")
+            } else {
+                s.playerBoard.toList().forEach { ally ->
+                    s = CombatResolutionEngine.damageUnit(s, ally.instanceId, isEnemy = false, damage = dmg, isSpell = true, fromAllyEffect = false, logs = logs, rng = activeRng)
+                }
+                s = CombatResolutionEngine.dealDamageToPlayerNexus(s, dmg, logs)
+                logs.add("${card.name} của địch gây $dmg sát thương lên quân bạn & Nhà Chính!")
+            }
+        }
+        CardEffectType.VIEGO_DESPAIR -> {
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val target = targetUnitId?.let { id -> allyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK } }
+                ?: allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.strikePower }
+            if (targetUnitId != null && target == null) {
+                logs.add("${card.name} bị mất mục tiêu nên vô hiệu!")
+            } else if (target != null) {
+                val strikeDmg = target.strikePower
+                if (sourceIsPlayer) {
+                    s = CombatResolutionEngine.dealDamageToEnemyNexus(s, strikeDmg, logs)
+                    logs.add("${card.name} gây $strikeDmg sát thương lên Nhà Chính địch và tiêu diệt ${target.template.name}!")
+                } else {
+                    s = CombatResolutionEngine.dealDamageToPlayerNexus(s, strikeDmg, logs)
+                    logs.add("${card.name} của địch gây $strikeDmg sát thương lên Nhà Chính của bạn và tiêu diệt ${target.template.name}!")
+                }
+                s = CombatResolutionEngine.removeUnit(s, target.instanceId, isEnemy = !sourceIsPlayer, logs = logs, rng = activeRng)
             }
         }
         else -> {}

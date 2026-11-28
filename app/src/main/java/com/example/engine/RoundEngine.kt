@@ -46,9 +46,24 @@ internal object RoundEngine {
         "Undying Terror", "Nỗi Kinh Hoàng Bất Tử" -> "UNDYING_TERROR"
         "Endless Winter", "Mùa Đông Vô Tận" -> "ENDLESS_WINTER"
         "Star Forger", "Đấng Sáng Tạo Sao" -> "STAR_FORGER"
-        "Thời Khắc Đối Đầu" -> "FIORA_SHOWDOWN"
+        "Thời Khắc Đối Đầu", "Bậc Thầy Kiếm Thuật" -> "FIORA_SHOWDOWN"
         "Hoàng Đế Thống Trị" -> "VIEGO_DOMINION"
-        else -> title
+        "Sức Mạnh Hoàng Gia" -> "ROYAL_STRENGTH"
+        "Lưới Nhện Rình Rập" -> "CREEPING_WEB"
+        "Lời Nguyền Thống Khổ" -> "CURSE_OF_TORMENT"
+        "Lá Chắn Thép Demacia" -> "DEMACIA_FORTITUDE"
+        "Đoàn Quân Bất Tử" -> "UNDYING_LEGION"
+        else -> when {
+            title.contains("Bậc Thầy Kiếm Thuật", ignoreCase = true) ||
+                title.contains("Thời Khắc Đối Đầu", ignoreCase = true) -> "FIORA_SHOWDOWN"
+            title.contains("Hoàng Đế Thống Trị", ignoreCase = true) -> "VIEGO_DOMINION"
+            title.contains("Sức Mạnh Hoàng Gia", ignoreCase = true) -> "ROYAL_STRENGTH"
+            title.contains("Lưới Nhện Rình Rập", ignoreCase = true) -> "CREEPING_WEB"
+            title.contains("Lời Nguyền Thống Khổ", ignoreCase = true) -> "CURSE_OF_TORMENT"
+            title.contains("Lá Chắn Thép Demacia", ignoreCase = true) -> "DEMACIA_FORTITUDE"
+            title.contains("Đoàn Quân Bất Tử", ignoreCase = true) -> "UNDYING_LEGION"
+            else -> title.trim()
+        }
     }
 
     fun createEncounter(
@@ -154,10 +169,19 @@ internal object RoundEngine {
         val celestialStartMana = if (adventure.mutators.any { it.id == "mut_celestial_might" }) 4 else 1
         val enemyStartMana = maxOf(1, node.enemyStartingMana, celestialStartMana).coerceIn(1, 10)
 
+        val enemyDeckList = node.enemyDeckCardIds
+            .flatMap { id -> CardCatalog.findCardOrNull(id)?.let { tmpl -> List(3) { tmpl } }.orEmpty() }
+            .shuffled(activeRng)
+        val hasFiniteDeck = enemyDeckList.isNotEmpty()
         val enemyPool = node.enemyDeckCardIds.mapNotNull { id ->
             CardCatalog.findCardOrNull(id) ?: run { CardCatalog.getCard(id); null }
         }.ifEmpty { listOf(CardCatalog.getCard("card_cithria")) }
-        val openingEnemyHand = List(4) { enemyPool.random(activeRng) }
+        val openingEnemyHand = if (hasFiniteDeck) {
+            enemyDeckList.take(4)
+        } else {
+            List(4) { enemyPool.random(activeRng) }
+        }
+        val remainingEnemyDeck = if (hasFiniteDeck) enemyDeckList.drop(4) else emptyList()
 
         val initialLog = mutableListOf(
             "Chạm trán: ${node.title} vs ${node.enemyName}",
@@ -202,6 +226,8 @@ internal object RoundEngine {
             playerDrawPile = remainingDeck,
             enemyHand = openingEnemyHand,
             enemyDrawPool = enemyPool,
+            enemyDrawPile = remainingEnemyDeck,
+            hasFiniteEnemyDeck = hasFiniteDeck,
             startingDeckSize = orderedDeck.size,
             deckRegions = deckRegions,
             combatLog = initialLog,
@@ -209,14 +235,22 @@ internal object RoundEngine {
             rngCounter = if (rngSeed != null) 1 else 0
         )
 
-        if (enemyPowerKey == "FIORA_SHOWDOWN") {
-            val startLogs = state.combatLog.toMutableList()
-            state = SpellResolver.summonEnemyUnitFromPool(state, CardCatalog.getCard("card_fiora"), spendMana = 0, logs = startLogs, rng = activeRng)
-            state = state.copy(combatLog = startLogs.takeLast(16))
-        } else if (enemyPowerKey == "VIEGO_DOMINION") {
-            val startLogs = state.combatLog.toMutableList()
-            state = SpellResolver.summonEnemyUnitFromPool(state, CardCatalog.getCard("card_viego"), spendMana = 0, logs = startLogs, rng = activeRng)
-            state = state.copy(combatLog = startLogs.takeLast(16))
+        when (enemyPowerKey) {
+            "FIORA_SHOWDOWN" -> {
+                val startLogs = state.combatLog.toMutableList()
+                state = SpellResolver.summonEnemyUnitFromPool(state, CardCatalog.getCard("card_fiora"), spendMana = 0, logs = startLogs, rng = activeRng)
+                state = state.copy(combatLog = startLogs.takeLast(16))
+            }
+            "UNDYING_LEGION" -> {
+                val startLogs = state.combatLog.toMutableList()
+                state = SpellResolver.summonEnemyUnitFromPool(state, CardCatalog.getCard("card_soul_shepherd"), spendMana = 0, logs = startLogs, rng = activeRng)
+                state = state.copy(combatLog = startLogs.takeLast(16))
+            }
+            "VIEGO_DOMINION" -> {
+                val startLogs = state.combatLog.toMutableList()
+                state = SpellResolver.summonEnemyUnitFromPool(state, CardCatalog.getCard("card_viego"), spendMana = 0, logs = startLogs, rng = activeRng)
+                state = state.copy(combatLog = startLogs.takeLast(16))
+            }
         }
 
         state = applyRoundStartHooks(state, isGameStart = true, rng = activeRng)
@@ -534,6 +568,19 @@ internal object RoundEngine {
                         }
                     }
                     s = s.copy(playerStrongestFollowerDiedLastRound = null)
+                }
+                "CREEPING_WEB" -> {
+                    val hasSpider = s.enemyBoard.any { it.template.id in spiderCardIds }
+                    if (!hasSpider && s.enemyBoard.size < 6) {
+                        s = SpellResolver.summonEnemyUnitFromPool(
+                            state = s,
+                            chosen = CardCatalog.getCard("card_spiderling"),
+                            spendMana = 0,
+                            logs = logs,
+                            rng = activeRng
+                        )
+                        logs.add("Lưới Nhện Rình Rập triệu hồi 1 Nhện (1|1)!")
+                    }
                 }
             }
 
@@ -887,16 +934,32 @@ internal object RoundEngine {
     }
 
     fun drawEnemyCard(state: CombatState, rng: Random = Random.Default): CombatState {
-        if (state.enemyDrawPool.isEmpty()) {
-            val logs = state.combatLog.toMutableList()
-            logs.add("Bộ bài địch đã hết! Kiệt sức gây $EMPTY_DECK_FATIGUE_DAMAGE sát thương lên Nhà Chính địch.")
-            val afterFatigue = CombatResolutionEngine.dealDamageToEnemyNexus(state, EMPTY_DECK_FATIGUE_DAMAGE, logs)
-            return afterFatigue.copy(combatLog = logs.takeLast(16))
-        }
         val activeRng = CombatEngine.resolveRng(state, rng)
-        val drawn = state.enemyDrawPool.random(activeRng)
         var s = state
         val logs = s.combatLog.toMutableList()
+        if (s.enemyDrawPile.isNotEmpty()) {
+            val drawn = s.enemyDrawPile.first()
+            val nextPile = s.enemyDrawPile.drop(1)
+            s = s.copy(enemyDrawPile = nextPile)
+            if (s.enemyDeckTrapsCount > 0) {
+                s = triggerPlayerTrapOnEnemyDraw(s, drawn, logs, activeRng)
+            }
+            val next = if (s.enemyHand.size >= 10) {
+                s.copy(combatLog = logs.takeLast(16))
+            } else {
+                s.copy(enemyHand = s.enemyHand + drawn, combatLog = logs.takeLast(16))
+            }
+            return CombatEngine.advanceRngStep(next, rng)
+        }
+        if (s.hasFiniteEnemyDeck) {
+            return s
+        }
+        if (s.enemyDrawPool.isEmpty()) {
+            logs.add("Bộ bài địch đã hết! Kiệt sức gây $EMPTY_DECK_FATIGUE_DAMAGE sát thương lên Nhà Chính địch.")
+            val afterFatigue = CombatResolutionEngine.dealDamageToEnemyNexus(s, EMPTY_DECK_FATIGUE_DAMAGE, logs)
+            return afterFatigue.copy(combatLog = logs.takeLast(16))
+        }
+        val drawn = s.enemyDrawPool.random(activeRng)
         if (s.enemyDeckTrapsCount > 0) {
             s = triggerPlayerTrapOnEnemyDraw(s, drawn, logs, activeRng)
         }
@@ -972,6 +1035,15 @@ internal object RoundEngine {
             s = CombatResolutionEngine.removeUnit(s, id, isEnemy = true, logs = logs)
         }
 
+        if (canonicalEnemyPowerKey(s.encounterNode.enemyPowerTitle) == "UNDYING_LEGION" &&
+            s.enemyUnitsDiedThisRound.isNotEmpty() &&
+            s.enemyBoard.size < 6
+        ) {
+            val reviveTmpl = s.enemyUnitsDiedThisRound.last()
+            s = SpellResolver.summonEnemyUnitFromPool(s, reviveTmpl, spendMana = 0, logs = logs, rng = activeRng)
+            logs.add("Đoàn Quân Bất Tử hồi sinh ${reviveTmpl.name}!")
+        }
+
         if (s.enemyAllyDiedThisRound && s.enemyBoard.any { it.template.id == "card_dawnspeakers" && !it.isSilenced }) {
             val speakerCount = s.enemyBoard.count { it.template.id == "card_dawnspeakers" && !it.isSilenced }
             s.enemyBoard.maxWithOrNull(compareBy<UnitOnBoard> { it.effectivePower }.thenBy { it.health })?.let { topAlly ->
@@ -985,6 +1057,7 @@ internal object RoundEngine {
                     } else u
                 })
                 logs.add("Speaker ban +$speakerCount|+$speakerCount cho ${topAlly.template.name}!")
+                s = grantEnemyRoyalStrengthIfEligible(s, topAlly.instanceId, logs)
             }
         }
         if (s.playerAllyDiedThisRound && s.playerBoard.any { it.template.id == "card_dawnspeakers" && !it.isSilenced }) {
@@ -1119,6 +1192,8 @@ internal object RoundEngine {
             enemyFastSpellUsedInCombat = false,
             playerHand = cleanHand,
             playerCardsPlayedThisRound = 0,
+            enemyCardsPlayedThisRound = 0,
+            enemyUnitsDiedThisRound = emptyList(),
             playerSpellsPlayedThisRound = 0,
             playerPlunderActive = false,
             followersPlayedThisRound = 0,

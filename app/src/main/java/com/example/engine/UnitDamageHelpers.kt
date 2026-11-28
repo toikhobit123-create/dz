@@ -191,6 +191,12 @@ internal fun damageUnitWithResult(
 
         if (isEnemy) {
             newPow = PowerResolver.onEnemyDamagedPowerReduction(state, newPow, actualDmg)
+            if (actualDmg > 0 && RoundEngine.canonicalEnemyPowerKey(state.encounterNode.enemyPowerTitle) == "DEMACIA_FORTITUDE") {
+                newPow += 1
+                finalHp += 1
+                updatedMaxHp += 1
+                logs.add("Lá Chắn Thép Demacia: ${target.template.name} sống sót và nhận +1|+1!")
+            }
         }
         if (!isEnemy && actualDmg > 0 && state.championId == "champ_anivia" && state.starLevel >= 4) {
             newPow += 1

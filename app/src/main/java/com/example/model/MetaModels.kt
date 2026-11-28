@@ -165,7 +165,10 @@ data class MapNode(
     val enemyDeckCardIds: List<String> = emptyList(),
     val goldReward: Int = 60,
     val nextNodeIds: List<String> = emptyList(),
-    val enemyModifiers: List<GlobalMutator> = emptyList()
+    val enemyModifiers: List<GlobalMutator> = emptyList(),
+    val healAmount: Int = 0,
+    val isFullHeal: Boolean = false,
+    val isChampionItemNode: Boolean = false
 )
 
 @Immutable

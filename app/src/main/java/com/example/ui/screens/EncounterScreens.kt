@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.CardCatalog
 import com.example.model.DeckCardEntry
 import com.example.model.ItemTemplate
+import com.example.model.MapNode
 import com.example.model.PowerTemplate
 import com.example.model.RunState
 import com.example.ui.components.CardTile
@@ -537,6 +538,7 @@ fun ShopScreen(
 @Composable
 fun HealerScreen(
     run: RunState,
+    activeNode: MapNode? = null,
     onHeal: () -> Unit,
     onCutCard: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -544,8 +546,22 @@ fun HealerScreen(
     BackHandler { /* Choose Heal or Cut Card */ }
     var showCutDialog by remember { mutableStateOf(false) }
 
+    val healTitle = when {
+        activeNode?.isFullHeal == true -> "Hồi đầy 100% máu Nhà Chính"
+        (activeNode?.healAmount ?: 0) > 0 -> "Hồi +${activeNode!!.healAmount} máu Nhà Chính"
+        else -> "Hồi 40% máu Nhà Chính"
+    }
+    val healSubtitle = when {
+        activeNode?.isFullHeal == true ->
+            "Hồi phục toàn bộ về ${run.maxNexusHp}/${run.maxNexusHp} Máu (Hiện tại: ${run.currentNexusHp}/${run.maxNexusHp})"
+        (activeNode?.healAmount ?: 0) > 0 ->
+            "Hồi +${activeNode!!.healAmount} Máu (Hiện tại: ${run.currentNexusHp}/${run.maxNexusHp})"
+        else ->
+            "Hồi tối đa +${maxOf(6, (run.maxNexusHp * 0.4f).toInt())} Máu (Hiện tại: ${run.currentNexusHp}/${run.maxNexusHp})"
+    }
+
     EncounterFrame(
-        title = "Thánh đường trị liệu",
+        title = activeNode?.title?.takeIf { it.isNotBlank() } ?: "Thánh đường trị liệu",
         subtitle = "Hồi máu Nhà Chính hoặc loại bỏ 1 lá bài yếu khỏi bộ bài",
         run = run,
         modifier = modifier
@@ -563,8 +579,8 @@ fun HealerScreen(
                         icon = Icons.Outlined.FavoriteBorder,
                         iconDesc = "Hồi máu",
                         accent = SemanticHeal,
-                        title = "Hồi 40% máu Nhà Chính",
-                        subtitle = "Hồi tối đa +${maxOf(6, (run.maxNexusHp * 0.4f).toInt())} Máu (Hiện tại: ${run.currentNexusHp}/${run.maxNexusHp})",
+                        title = healTitle,
+                        subtitle = healSubtitle,
                         testTag = "healer_restore_button",
                         onClick = onHeal,
                         modifier = Modifier
@@ -595,8 +611,8 @@ fun HealerScreen(
                         icon = Icons.Outlined.FavoriteBorder,
                         iconDesc = "Hồi máu",
                         accent = SemanticHeal,
-                        title = "Hồi 40% máu Nhà Chính",
-                        subtitle = "Hồi tối đa +${maxOf(6, (run.maxNexusHp * 0.4f).toInt())} Máu (Hiện tại: ${run.currentNexusHp}/${run.maxNexusHp})",
+                        title = healTitle,
+                        subtitle = healSubtitle,
                         testTag = "healer_restore_button",
                         onClick = onHeal,
                         modifier = Modifier.fillMaxWidth()
@@ -774,9 +790,65 @@ private fun ReinforcementCard(
 fun ItemChestScreen(
     run: RunState,
     item: ItemTemplate,
+    championItemOptions: List<ItemTemplate> = emptyList(),
     onAttachToCard: (String) -> Unit,
+    onPickChampionItem: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    if (championItemOptions.isNotEmpty()) {
+        BackHandler { championItemOptions.firstOrNull()?.let { onPickChampionItem(it.id) } }
+
+        val champCardName = CardCatalog.findChampionOrNull(run.championId)?.cardId
+            ?.let { CardCatalog.findCardOrNull(it)?.name }
+            ?: run.runDeck.firstOrNull { CardCatalog.findCardOrNull(it.cardId)?.isChampion == true }
+                ?.let { CardCatalog.findCardOrNull(it.cardId)?.name }
+            ?: "Anh Hùng"
+
+        EncounterFrame(
+            title = "Rương Vật Phẩm Anh Hùng",
+            subtitle = "Chọn 1 vật phẩm để gắn trực tiếp vào $champCardName",
+            run = run,
+            modifier = modifier
+        ) {
+            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                if (maxWidth >= 560.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(GameSpacing.md)
+                    ) {
+                        championItemOptions.forEach { opt ->
+                            ChampionChestItemCard(
+                                opt = opt,
+                                targetName = champCardName,
+                                onClick = { onPickChampionItem(opt.id) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 160.dp)
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(GameSpacing.md)
+                    ) {
+                        items(championItemOptions, key = { it.id }) { opt ->
+                            ChampionChestItemCard(
+                                opt = opt,
+                                targetName = champCardName,
+                                onClick = { onPickChampionItem(opt.id) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     BackHandler { run.runDeck.firstOrNull()?.let { onAttachToCard(it.cardId) } }
 
     EncounterFrame(
@@ -830,6 +902,60 @@ fun ItemChestScreen(
                     onClick = { onAttachToCard(entry.cardId) }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ChampionChestItemCard(
+    opt: ItemTemplate,
+    targetName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = rarityColor(opt.rarity)
+    LorMetallicPanel(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("champ_chest_item_${opt.id}"),
+        tone = LorMetalTone.CUSTOM,
+        customBorderColor = accent,
+        cornerRadius = GameRadius.card,
+        borderWidth = 1.5.dp,
+        onClick = onClick,
+        contentPadding = PaddingValues(GameSpacing.lg)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(GameSpacing.sm)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(GameSpacing.sm)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Inventory2,
+                    contentDescription = opt.name,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = opt.rarity.displayName,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    color = accent
+                )
+            }
+            Text(
+                text = opt.name,
+                style = titleHeadingStyle(15.sp, accent)
+            )
+            Text(
+                text = opt.description,
+                style = uiBodyStyle(12.5.sp, TextPrimary)
+            )
+            Text(
+                text = "Gắn trực tiếp vào $targetName",
+                style = uiBodyStyle(11.sp, TextSecondary)
+            )
         }
     }
 }

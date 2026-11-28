@@ -343,60 +343,117 @@ object AdventureCatalog {
         ),
         AdventureConfig(
             id = "adv_shadow_isles_5star",
-            name = "Quần Đảo Bóng Đêm — Fiora & Viego",
+            name = "Màn Sương Hắc Diệt",
             region = Region.SHADOW_ISLES,
             starRating = 5.0f,
-            difficultyLabel = "5.0★ Thử Nghiệm",
-            description = "Map thử nghiệm 5★: Chọn liên tiếp 2 Sức Mạnh rồi đối đầu Trùm Phụ Fiora và Trùm Cuối Viego dưới hiệu ứng Chí Tử & Sương Biến Ảo.",
-            bossName = "Viego, Hắc Diệt Đế Vương",
-            rewardXp = 1500,
+            difficultyLabel = "5.0★ Ác Mộng",
+            description = "Chuyến hành trình 14 chặng xuyên màn sương Quần Đảo Bóng Đêm: vượt qua kiếm trận của Fiora (B278) và đối đầu Hắc Vương Viego (B197).",
+            bossName = "Hắc Vương Viego",
+            rewardXp = 900,
             rewardFragments = 50,
             mutators = listOf(
                 GlobalMutator(
                     id = "mut_deadly",
                     name = "Chí Tử",
-                    description = "Sử Thi: Khi Địch triệu hồi 1 bài quân, ban thêm nửa chỉ số hiện tại (làm tròn lên). Bài phép & kỹ năng Địch gây x2 sát thương."
+                    description = "Địch triệu hồi bài quân nhận +50% Sức Mạnh & Máu (làm tròn lên) và sát thương bài phép địch tăng gấp đôi."
                 ),
                 GlobalMutator(
                     id = "mut_shadow_mist",
                     name = "Sương Biến Ảo",
-                    description = "Sử Thi: Đầu Vòng Đấu, nếu Địch giữ Attack Token, triệu hồi 1 Màn Sương Xâm Chiếm và ban +1|+1 cho mọi Màn Sương Xâm Chiếm ở mọi nơi."
+                    description = "Đầu Vòng Đấu, nếu địch giữ Biểu Tượng Tấn Công, triệu hồi 1 Màn Sương Xâm Chiếm và ban +1|+1 cho mọi Màn Sương ở mọi nơi."
                 )
             ),
             mapNodes = listOf(
                 MapNode(
-                    id = "si_start", act = 1, row = 0, column = 1, type = NodeType.START,
-                    title = "Bờ Biển Màn Sương", subtitle = "Khởi đầu thử nghiệm 5★",
-                    nextNodeIds = listOf("si_power_1")
+                    id = "s5_start", act = 1, row = 0, column = 1, type = NodeType.SHOP_NODE,
+                    title = "Trạm Khởi Đầu", subtitle = "Khởi đầu hành trình 5★",
+                    nextNodeIds = listOf("s5_b204")
                 ),
                 MapNode(
-                    id = "si_power_1", act = 1, row = 1, column = 1, type = NodeType.POWER_NODE,
-                    title = "Lựa Chọn Sức Mạnh 1", subtitle = "Chọn Sức Mạnh ngẫu nhiên (1/2)",
-                    nextNodeIds = listOf("si_power_2")
-                ),
-                MapNode(
-                    id = "si_power_2", act = 1, row = 2, column = 1, type = NodeType.POWER_NODE,
-                    title = "Lựa Chọn Sức Mạnh 2", subtitle = "Chọn Sức Mạnh ngẫu nhiên (2/2)",
-                    nextNodeIds = listOf("si_midboss_fiora")
-                ),
-                MapNode(
-                    id = "si_midboss_fiora", act = 1, row = 3, column = 1, type = NodeType.MID_BOSS,
-                    title = "Fiora, Nữ Kiếm Sư", subtitle = "Trận 1 (Mini-Boss)",
-                    enemyName = "Fiora",
-                    enemyPowerTitle = "Thời Khắc Đối Đầu",
-                    enemyPowerDescription = "Địch khởi đầu 5 Mana. Khi đồng minh Địch Thách Đấu 1 kẻ địch, ban +2|+2 và Kiên Cường trong vòng này.",
-                    enemyMaxHp = 38,
-                    enemyStartingMana = 5,
+                    id = "s5_b204", act = 1, row = 1, column = 1, type = NodeType.COMBAT,
+                    title = "Tiền Đồn Hoàng Gia", subtitle = "Chặng 2 — Đội Vệ Binh",
+                    enemyName = "B204 — Đội Vệ Binh",
+                    enemyPowerTitle = "Sức Mạnh Hoàng Gia",
+                    enemyPowerDescription = "Khi một đồng minh nhận thêm chỉ số từ lá bài khác, ban cho nó +1|+1.",
+                    enemyMaxHp = 35,
+                    enemyStartingMana = 4,
                     enemyDeckCardIds = listOf(
+                        "card_cithria",
+                        "card_fleetfeather_tracker",
+                        "card_brightsteel_protector",
+                        "card_battle_chef",
+                        "card_vanguard_defender",
                         "card_laurent_bladekeeper",
-                        "card_badgerbear",
-                        "card_tiana_crownguard",
-                        "card_tough_poro",
-                        "card_dawnspeakers",
-                        "card_fleetfeather_tracker"
+                        "card_badgerbear"
+                    ),
+                    goldReward = 120,
+                    nextNodeIds = listOf("s5_b118")
+                ),
+                MapNode(
+                    id = "s5_b118", act = 1, row = 2, column = 1, type = NodeType.COMBAT,
+                    title = "Lãnh Địa Nhện Độc", subtitle = "Chặng 3 — Bầy Nhện Bóng Đêm",
+                    enemyName = "B118 — Bầy Nhện Bóng Đêm",
+                    enemyPowerTitle = "Lưới Nhện Rình Rập",
+                    enemyPowerDescription = "Đầu Vòng Đấu: Nếu bạn chưa có Nhện, triệu hồi 1 Nhện (1|1). Khi 1 Nhện đồng minh hy sinh, gây 1 sát thương lên Nhà Chính địch.",
+                    enemyMaxHp = 35,
+                    enemyStartingMana = 4,
+                    enemyDeckCardIds = listOf(
+                        "card_hapless_aristocrat",
+                        "card_frenzied_skitterer",
+                        "card_arachnoid_horror",
+                        "card_fading_icon",
+                        "card_crawling_sensation",
+                        "card_skittering_recluse",
+                        "card_evershade_stalker"
+                    ),
+                    goldReward = 130,
+                    nextNodeIds = listOf("s5_heal_1")
+                ),
+                MapNode(
+                    id = "s5_heal_1", act = 1, row = 3, column = 1, type = NodeType.HEALER_NODE,
+                    title = "Thánh Đường Trị Liệu I", subtitle = "Hồi +10 Máu Nhà Chính",
+                    healAmount = 10,
+                    nextNodeIds = listOf("s5_b277")
+                ),
+                MapNode(
+                    id = "s5_b277", act = 1, row = 4, column = 1, type = NodeType.COMBAT,
+                    title = "Vòng Xoáy Thống Khổ", subtitle = "Chặng 5 — Ác Linh Camavor",
+                    enemyName = "B277 — Ác Linh Camavor",
+                    enemyPowerTitle = "Lời Nguyền Thống Khổ",
+                    enemyPowerDescription = "Tất cả đơn vị nhận +1|+1 khi đồng minh hy sinh trong vòng này.",
+                    enemyMaxHp = 35,
+                    enemyStartingMana = 4,
+                    enemyDeckCardIds = listOf(
+                        "card_fading_icon",
+                        "card_hapless_aristocrat",
+                        "card_old_timer",
+                        "card_black_spear_custom",
+                        "card_ephemeral_copy_spell",
+                        "card_camavoran_soldier",
+                        "card_camavoran_dragon"
+                    ),
+                    goldReward = 140,
+                    nextNodeIds = listOf("s5_fiora")
+                ),
+                MapNode(
+                    id = "s5_fiora", act = 1, row = 5, column = 1, type = NodeType.MID_BOSS,
+                    title = "Đỉnh Cao Quyết Đấu — Fiora", subtitle = "Chặng 6 — Trùm Phụ",
+                    enemyName = "B278 — Fiora",
+                    enemyPowerTitle = "Bậc Thầy Kiếm Thuật",
+                    enemyPowerDescription = "Bắt Đầu Trận Đấu: Triệu hồi 1 Fiora. Khi đồng minh có Thách Đấu tấn công, ban cho nó +2|+2 và Kiên Cường trong vòng này.",
+                    enemyMaxHp = 45,
+                    enemyStartingMana = 4,
+                    enemyDeckCardIds = listOf(
+                        "card_antler_hound",
+                        "card_fiora",
+                        "card_riposte",
+                        "card_single_combat",
+                        "card_laurent_protege",
+                        "card_golden_aegis",
+                        "card_rangers_resolve"
                     ),
                     goldReward = 220,
-                    nextNodeIds = listOf("si_boss_viego"),
+                    nextNodeIds = listOf("s5_heal_2"),
                     enemyModifiers = listOf(
                         GlobalMutator(
                             id = "mod_lethal_temp_hp_expiry",
@@ -406,12 +463,80 @@ object AdventureCatalog {
                     )
                 ),
                 MapNode(
-                    id = "si_boss_viego", act = 2, row = 4, column = 1, type = NodeType.FINAL_BOSS,
-                    title = "Viego, Hắc Diệt Đế Vương", subtitle = "Trận 2 (Boss Cuối)",
-                    enemyName = "Viego",
+                    id = "s5_heal_2", act = 2, row = 6, column = 1, type = NodeType.HEALER_NODE,
+                    title = "Thánh Đường Trị Liệu II", subtitle = "Hồi đầy 100% Máu Nhà Chính",
+                    isFullHeal = true,
+                    nextNodeIds = listOf("s5_b184")
+                ),
+                MapNode(
+                    id = "s5_b184", act = 2, row = 7, column = 1, type = NodeType.COMBAT,
+                    title = "Cổng Trấn Thủ — Tiana", subtitle = "Chặng 8 — Tiana Crownguard",
+                    enemyName = "B184 — Tiana Crownguard",
+                    enemyPowerTitle = "Lá Chắn Thép Demacia",
+                    enemyPowerDescription = "Khi một đồng minh nhận sát thương và sống sót, ban cho nó +1|+1.",
+                    enemyMaxHp = 35,
+                    enemyStartingMana = 4,
+                    enemyDeckCardIds = listOf(
+                        "card_cithria",
+                        "card_fleetfeather_tracker",
+                        "card_brightsteel_protector",
+                        "card_tiana_crownguard",
+                        "card_tough_poro",
+                        "card_dawnspeakers",
+                        "card_laurent_bladekeeper"
+                    ),
+                    goldReward = 160,
+                    nextNodeIds = listOf("s5_champ_item")
+                ),
+                MapNode(
+                    id = "s5_champ_item", act = 2, row = 8, column = 1, type = NodeType.ITEM_CHEST,
+                    title = "Rương Vật Phẩm Anh Hùng", subtitle = "Gắn Vật Phẩm cho Anh Hùng",
+                    isChampionItemNode = true,
+                    nextNodeIds = listOf("s5_shop_2")
+                ),
+                MapNode(
+                    id = "s5_shop_2", act = 2, row = 9, column = 1, type = NodeType.SHOP_NODE,
+                    title = "Cửa Hàng Chiến Thuật", subtitle = "Mua Bài & Nâng Cấp",
+                    nextNodeIds = listOf("s5_b178")
+                ),
+                MapNode(
+                    id = "s5_b178", act = 2, row = 10, column = 1, type = NodeType.COMBAT,
+                    title = "Nghĩa Địa Camavor", subtitle = "Chặng 11 — Hồn Ma Camavor",
+                    enemyName = "B178 — Hồn Ma Camavor",
+                    enemyPowerTitle = "Đoàn Quân Bất Tử",
+                    enemyPowerDescription = "Bắt Đầu Trận Đấu: Triệu hồi 1 Kẻ Dẫn Dắt Linh Hồn. Kết Thúc Vòng Đấu: Hồi sinh 1 đồng minh đã chết trong vòng này (tối đa 1).",
+                    enemyMaxHp = 40,
+                    enemyStartingMana = 4,
+                    enemyDeckCardIds = listOf(
+                        "card_soul_shepherd",
+                        "card_shark_chariot",
+                        "card_stygian_onlooker",
+                        "card_pesky_specter",
+                        "card_fading_icon",
+                        "card_hapless_aristocrat",
+                        "card_stirred_spirits"
+                    ),
+                    goldReward = 180,
+                    nextNodeIds = listOf("s5_heal_3")
+                ),
+                MapNode(
+                    id = "s5_heal_3", act = 2, row = 11, column = 1, type = NodeType.HEALER_NODE,
+                    title = "Thánh Đường Trị Liệu III", subtitle = "Hồi +15 Máu Nhà Chính",
+                    healAmount = 15,
+                    nextNodeIds = listOf("s5_event_1")
+                ),
+                MapNode(
+                    id = "s5_event_1", act = 2, row = 12, column = 1, type = NodeType.NARRATIVE_EVENT,
+                    title = "Đài Tưởng Niệm Hắc Ám", subtitle = "Sự Kiện Bí Ẩn",
+                    nextNodeIds = listOf("s5_viego")
+                ),
+                MapNode(
+                    id = "s5_viego", act = 2, row = 13, column = 1, type = NodeType.FINAL_BOSS,
+                    title = "Hắc Vương Viego", subtitle = "Chặng 14 — Trùm Cuối",
+                    enemyName = "B197 — Viego",
                     enemyPowerTitle = "Hoàng Đế Thống Trị",
-                    enemyPowerDescription = "Địch khởi đầu 5 Mana. Đầu Vòng Đấu: Địch triệu hồi 1 bản sao Cảm Tử của tùy tùng mạnh nhất của bạn hy sinh ở vòng trước.",
-                    enemyMaxHp = 50,
+                    enemyPowerDescription = "Bắt Đầu Trận Đấu: Triệu hồi 1 Viego. Đầu Vòng Đấu: Triệu hồi 1 bản sao Cảm Tử của tùy tùng mạnh nhất của bạn đã chết ở vòng trước.",
+                    enemyMaxHp = 60,
                     enemyStartingMana = 5,
                     enemyDeckCardIds = listOf(
                         "card_hapless_aristocrat",

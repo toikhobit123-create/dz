@@ -3,6 +3,7 @@ package com.example
 import com.example.data.repository.GameRepository
 import com.example.engine.CombatEngine
 import com.example.engine.CombatPhase
+import com.example.engine.CombatResolutionEngine
 import com.example.engine.CombatSimulator
 import com.example.engine.CombatState
 import com.example.engine.EnemyAIController
@@ -12,6 +13,7 @@ import com.example.model.AdventureCatalog
 import com.example.model.CardCatalog
 import com.example.model.CardType
 import com.example.model.ChampionLoadout
+import com.example.model.DeckCardEntry
 import com.example.model.HandCardInstance
 import com.example.model.Keyword
 import com.example.model.RunState
@@ -1245,58 +1247,58 @@ class ManaViewModelAndShadowIslesUnitTest {
         vm.startAdventure("adv_shadow_isles_5star")
         runCurrent()
         assertEquals(AppScreen.AdventureMap, vm.uiState.value.screen)
-        assertEquals("si_start", vm.uiState.value.activeRun?.currentNodeId)
+        assertEquals("s5_start", vm.uiState.value.activeRun?.currentNodeId)
+        assertEquals(14, adv.mapNodes.size)
 
-        // Power Draft 1 (si_power_1 -> si_power_2)
-        vm.selectMapNode("si_power_1")
-        runCurrent()
-        assertEquals(AppScreen.PowerDraft, vm.uiState.value.screen)
-        val p1 = vm.uiState.value.powerDraftOptions.first()
-        vm.pickPowerReward(p1)
-        runCurrent()
-        assertEquals(AppScreen.AdventureMap, vm.uiState.value.screen)
-
-        // Power Draft 2 (si_power_2 -> si_midboss_fiora)
-        vm.selectMapNode("si_power_2")
-        runCurrent()
-        assertEquals(AppScreen.PowerDraft, vm.uiState.value.screen)
-        val p2 = vm.uiState.value.powerDraftOptions.first()
-        vm.pickPowerReward(p2)
-        runCurrent()
-        assertEquals(2, vm.uiState.value.activeRun?.activePowerIds?.size)
-
-        // Enter Fight 1: Fiora Mini-Boss
-        vm.selectMapNode("si_midboss_fiora")
+        // Enter Fight 1 (Chặng 2): B204 — Đội Vệ Binh (Sức Mạnh Hoàng Gia)
+        vm.selectMapNode("s5_b204")
         runCurrent()
         assertEquals(AppScreen.Combat, vm.uiState.value.screen)
-        val combat = vm.uiState.value.combatState!!
-        assertEquals(PriorityHolder.PLAYER, combat.priorityHolder)
-        assertTrue(combat.playerHasAttackToken)
-        assertFalse(combat.enemyHasAttackToken)
-        assertEquals(5, combat.enemyMana)
-        assertEquals(5, combat.enemyMaxMana)
+        val b204Combat = vm.uiState.value.combatState!!
+        assertEquals(PriorityHolder.PLAYER, b204Combat.priorityHolder)
+        assertTrue(b204Combat.playerHasAttackToken)
+        assertFalse(b204Combat.enemyHasAttackToken)
+        assertEquals(35, b204Combat.enemyMaxHp)
+        assertEquals(4, b204Combat.enemyMana)
+        assertEquals(4, b204Combat.enemyMaxMana)
+        assertTrue(b204Combat.hasFiniteEnemyDeck)
+        assertEquals(4, b204Combat.enemyHand.size)
+        assertEquals(17, b204Combat.enemyDrawPile.size)
 
-        // Fiora 9/9 with Chí Tử (+ceil(9/2) = +5) -> 14/14 on board
-        val fioraOnBoard = combat.enemyBoard.firstOrNull { it.template.id == "card_fiora" }
+        // Check Fiora Mini-Boss (Chặng 6: s5_fiora - 45 HP, 4 mana -> scales to 5 at Round 2, +Sương Biến Ảo)
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
+        val fioraCombat = CombatEngine.startCombat(
+            runState = vm.uiState.value.activeRun!!,
+            node = fioraNode
+        )
+        assertEquals(45, fioraCombat.enemyMaxHp)
+        assertEquals(4, fioraCombat.enemyMana)
+        assertEquals(4, fioraCombat.enemyMaxMana)
+        assertTrue(fioraCombat.hasFiniteEnemyDeck)
+        assertEquals(4, fioraCombat.enemyHand.size)
+        assertEquals(17, fioraCombat.enemyDrawPile.size)
+
+        // Fiora 6/6 with Chí Tử (+ceil(6/2) = +3) -> 9/9 on board
+        val fioraOnBoard = fioraCombat.enemyBoard.firstOrNull { it.template.id == "card_fiora" }
         assertNotNull(fioraOnBoard)
-        assertEquals(14, fioraOnBoard!!.power)
-        assertEquals(14, fioraOnBoard.health)
+        assertEquals(9, fioraOnBoard!!.power)
+        assertEquals(9, fioraOnBoard.health)
 
-        // Advancing rounds scales enemy mana 5 -> 6 -> 7 -> 8 -> 9 -> 10
-        val r2 = CombatEngine.advanceToNextRound(combat.copy(enemyMana = 0), mutableListOf())
-        assertEquals(6, r2.enemyMaxMana)
+        // Advancing rounds scales enemy mana 4 -> 5 -> 6
+        val r2 = CombatEngine.advanceToNextRound(fioraCombat.copy(enemyMana = 0), mutableListOf())
+        assertEquals(5, r2.enemyMaxMana)
         assertTrue(r2.enemyHasAttackToken)
         // Sương Biến Ảo triggers on Round 2 because Enemy holds Attack Token -> Mist spawned + buffed
         assertTrue(r2.enemyBoard.any { it.template.id == "card_encroaching_mist" })
         val r3 = CombatEngine.advanceToNextRound(r2.copy(enemyMana = 0), mutableListOf())
-        assertEquals(7, r3.enemyMaxMana)
+        assertEquals(6, r3.enemyMaxMana)
     }
 
     @Test
     fun `deadlyAndShadowMistMutatorsRoundUpStatsDoubleSpellDamageAndBuffMists`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
-        val viegoNode = adv.mapNodes.first { it.id == "si_boss_viego" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
+        val viegoNode = adv.mapNodes.first { it.id == "s5_viego" }
 
         val logs = mutableListOf<String>()
         val baseState = CombatState(
@@ -1323,11 +1325,11 @@ class ManaViewModelAndShadowIslesUnitTest {
             priorityHolder = PriorityHolder.ENEMY
         )
 
-        // Chí Tử rounding check: 5/4 -> +3/+2 = 8/6; 4/6 -> +2/+3 = 6/9; Viego 6/5 -> +3/+3 = 9/8
+        // Chí Tử rounding check: 5/4 -> +3/+2 = 8/6; 4/6 -> +2/+3 = 6/9; Viego 6/6 -> +3/+3 = 9/9
         val sViego = CombatEngine.summonEnemyUnitFromPool(baseState, CardCatalog.getCard("card_viego"), 0, logs)
         val viego = sViego.enemyBoard.first { it.template.id == "card_viego" }
         assertEquals(9, viego.power)
-        assertEquals(8, viego.health)
+        assertEquals(9, viego.health)
 
         val sLaurent = CombatEngine.summonEnemyUnitFromPool(sViego, CardCatalog.getCard("card_laurent_bladekeeper"), 0, logs)
         val laurent = sLaurent.enemyBoard.first { it.template.id == "card_laurent_bladekeeper" }
@@ -1373,7 +1375,7 @@ class ManaViewModelAndShadowIslesUnitTest {
     @Test
     fun `fioraEncounterCardsAndShowdownPowerWorkCorrectly`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
         val logs = mutableListOf<String>()
 
         var state = CombatState(
@@ -1433,7 +1435,7 @@ class ManaViewModelAndShadowIslesUnitTest {
     @Test
     fun `viegoBossPowerLevelUpCardsAndPossessionWorkCorrectly`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val viegoNode = adv.mapNodes.first { it.id == "si_boss_viego" }
+        val viegoNode = adv.mapNodes.first { it.id == "s5_viego" }
         val logs = mutableListOf<String>()
 
         var state = CombatState(
@@ -1550,9 +1552,9 @@ class ManaViewModelAndShadowIslesUnitTest {
             playerIsAttacking = true,
             logs = mutableListOf()
         )
-        // Killed spiderling -> drained 1 HP from enemy Nexus (plus 3 Overwhelm dmg) & healed player Nexus by 1 (20 -> 21)
+        // Killed spiderling -> drained 1 HP from enemy Nexus (plus 5 Overwhelm dmg) & healed player Nexus by 1 (20 -> 21)
         assertEquals(21, afterDragonCombat.playerNexusHp)
-        assertEquals(36, afterDragonCombat.enemyNexusHp)
+        assertEquals(34, afterDragonCombat.enemyNexusHp)
 
         // Quái Cây (Hydravine) summons Mist on Summon AND on Round Start
         val hydraBase = CombatState(
@@ -1605,10 +1607,10 @@ class ManaViewModelAndShadowIslesUnitTest {
         assertFalse(lvlState.enemyBoard.first { it.instanceId == "ev_1" }.isLeveledUp)
         lvlState = CombatEngine.removeUnit(lvlState, "hd2", isEnemy = true, logs = mutableListOf())
         val leveledViego = lvlState.enemyBoard.first { it.instanceId == "ev_1" }
-        // 9/8 + 1/1 (Mist from hd1 death) + 1/1 (Level Up on hd2 death) = 11/10
+        // 9/8 + 1/1 (Mist from hd1 death) + 1/2 (Level Up on hd2 death) = 11/11
         assertTrue(leveledViego.isLeveledUp)
         assertEquals(11, leveledViego.power)
-        assertEquals(10, leveledViego.health)
+        assertEquals(11, leveledViego.health)
 
         // Round Start triggers Viego Lv2: permanently steals p_follow (6 power > Anivia 3 power)
         val afterStealRound = CombatEngine.advanceToNextRound(lvlState, mutableListOf())
@@ -1640,21 +1642,44 @@ class ManaViewModelAndShadowIslesUnitTest {
             "card_black_spear_custom",
             "card_camavoran_dragon",
             "card_possession",
-            "card_invasive_hydravine"
+            "card_invasive_hydravine",
+            "card_riposte",
+            "card_rangers_resolve",
+            "card_battle_chef",
+            "card_vanguard_defender",
+            "card_antler_hound",
+            "card_frenzied_skitterer",
+            "card_arachnoid_horror",
+            "card_crawling_sensation",
+            "card_skittering_recluse",
+            "card_evershade_stalker",
+            "card_stygian_onlooker",
+            "card_pesky_specter",
+            "card_stirred_spirits",
+            "card_ephemeral_copy_spell",
+            "card_old_timer",
+            "card_abyssal_horror",
+            "card_soul_shepherd",
+            "card_shark_chariot",
+            "card_despair"
         )
         val artResources = shadowIsles5StarCardIds.map { cardId ->
             val res = cardPortraitRes(cardId)
             assertNotNull("Expected illustration for $cardId", res)
             res!!
         }
-        assertEquals(17, artResources.size)
-        assertEquals(17, artResources.toSet().size)
+        assertEquals(36, artResources.size)
+        assertEquals(36, artResources.toSet().size)
+        assertEquals(
+            cardPortraitRes("card_skittering_recluse"),
+            cardPortraitRes("skill_skittering_recluse")
+        )
     }
 
     @Test
     fun `fioraKillCounterIncrementsToFourAndImmediatelyDestroysPlayerNexus`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
         var state = CombatState(
             encounterNode = fioraNode,
             adventure = adv,
@@ -1724,7 +1749,46 @@ class ManaViewModelAndShadowIslesUnitTest {
     @Test
     fun `botDeckDrawsInfiniteCopiesWithoutDepletingDrawPool`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
+
+        // 1. Finite 21-card 3-copy deck (hasFiniteEnemyDeck = true) stops silently when empty (no fatigue)
+        val finiteState = CombatEngine.createEncounter(
+            runState = RunState(
+                runId = "r_finite_test",
+                adventureId = adv.id,
+                championId = "champ_anivia",
+                currentNodeId = fioraNode.id,
+                completedNodeIds = emptyList(),
+                currentNexusHp = 30,
+                maxNexusHp = 30,
+                gold = 0,
+                rerollsRemaining = 0,
+                revivesRemaining = 0,
+                activePowerIds = emptyList(),
+                runDeck = listOf(DeckCardEntry(cardId = "card_cithria", copies = 3))
+            ),
+            loadout = ChampionLoadout(championId = "champ_anivia"),
+            adventure = adv,
+            node = fioraNode
+        )
+        assertTrue(finiteState.hasFiniteEnemyDeck)
+        assertEquals(4, finiteState.enemyHand.size)
+        assertEquals(17, finiteState.enemyDrawPile.size)
+        val allEnemyIds = finiteState.enemyHand.map { it.id } + finiteState.enemyDrawPile.map { it.id }
+        assertEquals(21, allEnemyIds.size)
+        assertTrue(allEnemyIds.groupingBy { it }.eachCount().values.all { it == 3 })
+
+        var depletedState = finiteState
+        repeat(17) {
+            depletedState = CombatEngine.drawEnemyCard(depletedState.copy(enemyHand = emptyList()))
+        }
+        assertEquals(0, depletedState.enemyDrawPile.size)
+        assertEquals(1, depletedState.enemyHand.size)
+        val afterEmptyDraw = CombatEngine.drawEnemyCard(depletedState)
+        assertEquals(1, afterEmptyDraw.enemyHand.size)
+        assertEquals(45, afterEmptyDraw.enemyNexusHp)
+
+        // 2. Legacy infinite pool fallback (hasFiniteEnemyDeck = false)
         val pool = fioraNode.enemyDeckCardIds.map { CardCatalog.getCard(it) }
         var state = CombatState(
             encounterNode = fioraNode,
@@ -1736,10 +1800,11 @@ class ManaViewModelAndShadowIslesUnitTest {
             mutators = emptyList(),
             playerNexusHp = 30,
             playerMaxHp = 30,
-            enemyNexusHp = 38,
-            enemyMaxHp = 38,
+            enemyNexusHp = 45,
+            enemyMaxHp = 45,
             enemyHand = emptyList(),
-            enemyDrawPool = pool
+            enemyDrawPool = pool,
+            hasFiniteEnemyDeck = false
         )
 
         val drawnIds = mutableListOf<String>()
@@ -1751,7 +1816,7 @@ class ManaViewModelAndShadowIslesUnitTest {
             drawnIds += state.enemyHand.last().id
         }
         assertEquals(pool.size, state.enemyDrawPool.size)
-        assertEquals(38, state.enemyNexusHp)
+        assertEquals(45, state.enemyNexusHp)
         assertTrue(drawnIds.size == 24)
         assertTrue(drawnIds.all { id -> pool.any { it.id == id } })
     }
@@ -1759,7 +1824,7 @@ class ManaViewModelAndShadowIslesUnitTest {
     @Test
     fun `botFioraPrioritizesKillableChampionsThenWeakestFollowers`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
         val fioraUnit = UnitOnBoard(
             instanceId = "e_fiora",
             template = CardCatalog.getCard("card_fiora"),
@@ -1813,7 +1878,7 @@ class ManaViewModelAndShadowIslesUnitTest {
     @Test
     fun `botViegoPrioritizesDealingDamageToPlayerNexus`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val viegoNode = adv.mapNodes.first { it.id == "si_boss_viego" }
+        val viegoNode = adv.mapNodes.first { it.id == "s5_viego" }
 
         // 1. Viego has Attack Token + attacker on board + Possession in hand -> steals player's blocker before attacking
         val stealState = CombatState(
@@ -1826,8 +1891,8 @@ class ManaViewModelAndShadowIslesUnitTest {
             mutators = adv.mutators,
             playerNexusHp = 25,
             playerMaxHp = 30,
-            enemyNexusHp = 50,
-            enemyMaxHp = 50,
+            enemyNexusHp = 60,
+            enemyMaxHp = 60,
             enemyMana = 6,
             enemyMaxMana = 6,
             enemyHasAttackToken = true,
@@ -1855,8 +1920,8 @@ class ManaViewModelAndShadowIslesUnitTest {
             mutators = adv.mutators,
             playerNexusHp = 25,
             playerMaxHp = 30,
-            enemyNexusHp = 50,
-            enemyMaxHp = 50,
+            enemyNexusHp = 60,
+            enemyMaxHp = 60,
             enemyMana = 0,
             enemyMaxMana = 6,
             enemyHasAttackToken = true,
@@ -1874,5 +1939,289 @@ class ManaViewModelAndShadowIslesUnitTest {
         val afterAttack = EnemyAIController.executeTurn(attackState)
         assertEquals(CombatPhase.COMBAT_DECLARE_BLOCK_PHASE, afterAttack.phase)
         assertTrue(afterAttack.attackingUnitIds.containsAll(listOf("e_viego", "e_dragon", "e_mist")))
+    }
+
+    @Test
+    fun `shadowIsles5StarNewPowersCardsItemsAndMechanicsWorkCorrectly`() {
+        val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
+        assertEquals(14, adv.mapNodes.size)
+        val b204 = adv.mapNodes.first { it.id == "s5_b204" }
+        val b118 = adv.mapNodes.first { it.id == "s5_b118" }
+        val b277 = adv.mapNodes.first { it.id == "s5_b277" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
+        val b184 = adv.mapNodes.first { it.id == "s5_b184" }
+        val b178 = adv.mapNodes.first { it.id == "s5_b178" }
+        val viegoNode = adv.mapNodes.first { it.id == "s5_viego" }
+        assertEquals(45, fioraNode.enemyMaxHp)
+        assertEquals(4, fioraNode.enemyStartingMana)
+        assertEquals(60, viegoNode.enemyMaxHp)
+        assertEquals(5, viegoNode.enemyStartingMana)
+
+        val logs = mutableListOf<String>()
+
+        // 1. ROYAL_STRENGTH (Sức Mạnh Hoàng Gia - B204): +1|+1 bonus whenever ally gains stats from another card
+        var sRoyal = CombatState(
+            encounterNode = b204,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 35,
+            enemyMaxHp = 35,
+            enemyBoard = listOf(UnitOnBoard("e_cith", CardCatalog.getCard("card_cithria"), false, 2, 2, 2, emptySet())),
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.ENEMY
+        )
+        sRoyal = CombatEngine.summonEnemyUnitFromPool(sRoyal, CardCatalog.getCard("card_laurent_bladekeeper"), 0, logs)
+        val boostedCith = sRoyal.enemyBoard.first { it.instanceId == "e_cith" }
+        // Base 2/2 + Laurent(+2|+2) + Royal Strength(+1|+1) = 5/5
+        assertEquals(5, boostedCith.power)
+        assertEquals(5, boostedCith.health)
+
+        // 2. CREEPING_WEB (Lưới Nhện Rình Rập - B118): Round start summons Spiderling if none; enemy Spider death deals 1 to player Nexus
+        var sWeb = CombatState(
+            encounterNode = b118,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 35,
+            enemyMaxHp = 35,
+            playerDrawPile = listOf(HandCardInstance("p_draw_1", CardCatalog.getCard("card_cithria"), effectiveCost = 1)),
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        sWeb = CombatEngine.advanceToNextRound(sWeb, logs)
+        val spider = sWeb.enemyBoard.firstOrNull { it.template.id == "card_spiderling" }
+        assertNotNull(spider)
+        sWeb = CombatEngine.removeUnit(sWeb, spider!!.instanceId, isEnemy = true, logs = logs)
+        assertEquals(29, sWeb.playerNexusHp)
+
+        // 3. CURSE_OF_TORMENT (Lời Nguyền Thống Khổ - B277): Surviving units on dying unit's board gain +1|+1
+        var sTorment = CombatState(
+            encounterNode = b277,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 35,
+            enemyMaxHp = 35,
+            enemyBoard = listOf(
+                UnitOnBoard("e_dead", CardCatalog.getCard("card_hapless_aristocrat"), false, 2, 1, 1, emptySet()),
+                UnitOnBoard("e_surv", CardCatalog.getCard("card_fading_icon"), false, 3, 1, 1, emptySet())
+            ),
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        sTorment = CombatEngine.removeUnit(sTorment, "e_dead", isEnemy = true, logs = logs)
+        val survTorment = sTorment.enemyBoard.first { it.instanceId == "e_surv" }
+        assertEquals(4, survTorment.power)
+        assertEquals(2, survTorment.health)
+
+        // 4. DEMACIA_FORTITUDE (Lá Chắn Thép Demacia - B184): Enemy surviving >0 damage gains +1|+1
+        var sFort = CombatState(
+            encounterNode = b184,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 35,
+            enemyMaxHp = 35,
+            enemyBoard = listOf(UnitOnBoard("e_bear", CardCatalog.getCard("card_badgerbear"), false, 4, 6, 6, emptySet())),
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        sFort = CombatResolutionEngine.damageUnit(sFort, "e_bear", isEnemy = true, damage = 2, isSpell = false, logs = logs)
+        val survBear = sFort.enemyBoard.first { it.instanceId == "e_bear" }
+        assertEquals(5, survBear.power)
+        assertEquals(5, survBear.health)
+        assertEquals(7, survBear.maxHealth)
+
+        // 5. UNDYING_LEGION (Đoàn Quân Bất Tử - B178): Game start Soul Shepherd; Round End revives 1 dead ally
+        val sUndying = CombatEngine.createEncounter(
+            runState = RunState(
+                runId = "r_undying_test",
+                adventureId = adv.id,
+                championId = "champ_anivia",
+                currentNodeId = b178.id,
+                completedNodeIds = emptyList(),
+                currentNexusHp = 30,
+                maxNexusHp = 30,
+                gold = 0,
+                rerollsRemaining = 0,
+                revivesRemaining = 0,
+                activePowerIds = emptyList(),
+                runDeck = listOf(DeckCardEntry(cardId = "card_cithria", copies = 3))
+            ),
+            loadout = ChampionLoadout(championId = "champ_anivia"),
+            adventure = adv,
+            node = b178
+        )
+        assertTrue(sUndying.enemyBoard.any { it.template.id == "card_soul_shepherd" })
+        val withOldTimer = CombatEngine.summonEnemyUnitFromPool(sUndying, CardCatalog.getCard("card_old_timer"), 0, logs)
+        val oldTimerId = withOldTimer.enemyBoard.first { it.template.id == "card_old_timer" }.instanceId
+        val afterDead = CombatEngine.removeUnit(withOldTimer, oldTimerId, isEnemy = true, logs = logs)
+        val afterDeadAndEnd = CombatEngine.advanceToNextRound(afterDead, logs)
+        // Abyssal Horror (Ephemeral) died at Round End -> UNDYING_LEGION revives the last unit that died this round (card_abyssal_horror)
+        assertTrue(afterDeadAndEnd.enemyBoard.any { it.template.id == "card_soul_shepherd" })
+        assertTrue(afterDeadAndEnd.enemyBoard.any { it.template.id == "card_abyssal_horror" })
+
+        // 6. Old Timer Last Breath -> Abyssal Horror; Pesky Specter Last Breath -> 2 copies in opponent draw pile
+        val oldAndPesky = CombatState(
+            encounterNode = b178,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 40,
+            enemyMaxHp = 40,
+            enemyBoard = listOf(
+                UnitOnBoard("e_old", CardCatalog.getCard("card_old_timer"), false, 2, 1, 1, emptySet()),
+                UnitOnBoard("e_pesky", CardCatalog.getCard("card_pesky_specter"), false, 2, 2, 2, setOf(Keyword.EPHEMERAL))
+            ),
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        val afterOld = CombatEngine.removeUnit(oldAndPesky, "e_old", isEnemy = true, logs = logs)
+        assertTrue(afterOld.enemyBoard.any { it.template.id == "card_abyssal_horror" })
+        val afterPesky = CombatEngine.removeUnit(afterOld, "e_pesky", isEnemy = true, logs = logs)
+        assertEquals(2, afterPesky.playerDrawPile.count { it.template.id == "card_pesky_specter" })
+
+        // 7. Shark Chariot revives on Ephemeral ally attack (Player side)
+        val sharkAttackState = CombatState(
+            encounterNode = b178,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 40,
+            enemyMaxHp = 40,
+            playerHasAttackToken = true,
+            playerDeadSharkChariots = 1,
+            playerBoard = listOf(
+                UnitOnBoard("p_eph", CardCatalog.getCard("card_encroaching_mist"), true, 2, 2, 2, setOf(Keyword.EPHEMERAL))
+            ),
+            attackingUnitIds = listOf("p_eph"),
+            phase = CombatPhase.COMBAT_DECLARE_ATTACK_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        val afterSharkAttack = CombatResolutionEngine.commitPlayerAttack(sharkAttackState)
+        assertEquals(0, afterSharkAttack.playerDeadSharkChariots)
+        assertTrue(afterSharkAttack.playerBoard.any { it.template.id == "card_shark_chariot" })
+        assertEquals(2, afterSharkAttack.attackingUnitIds.size)
+
+        // 8. Nightfall (Stygian Onlooker & Evershade Stalker), Riposte, Despair, Skittering Recluse Skill, and item_mana_vitality
+        val vitalityItem = CardCatalog.getItem("item_mana_vitality")
+        val stygian = HandCardInstance("h_stygian", CardCatalog.getCard("card_stygian_onlooker"), attachedItems = listOf(vitalityItem), effectiveCost = 1)
+        val riposte = HandCardInstance("h_riposte", CardCatalog.getCard("card_riposte"), effectiveCost = 4)
+        val despair = HandCardInstance("h_despair", CardCatalog.getCard("card_despair"), effectiveCost = 4)
+        val cithria = HandCardInstance("h_cith", CardCatalog.getCard("card_cithria"), effectiveCost = 1)
+
+        var sPlay = CombatState(
+            encounterNode = fioraNode,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 20,
+            playerMaxHp = 30,
+            enemyNexusHp = 45,
+            enemyMaxHp = 45,
+            playerMana = 10,
+            playerMaxMana = 10,
+            playerSpellMana = 3,
+            playerHand = listOf(cithria, stygian, riposte, despair),
+            playerHasAttackToken = true,
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        sPlay = CombatEngine.playCardFromHand(sPlay, "h_cith")
+            .copy(priorityHolder = PriorityHolder.PLAYER)
+        sPlay = CombatEngine.playCardFromHand(sPlay, "h_stygian")
+        val stygianUnit = sPlay.playerBoard.first { it.template.id == "card_stygian_onlooker" }
+        // Nightfall +2|+0 triggered -> 4|1
+        assertEquals(4, stygianUnit.power)
+        // item_mana_vitality: after paying 1 mana from 9 -> 8 remaining -> heals +8 Nexus (20 -> 28)
+        assertEquals(28, sPlay.playerNexusHp)
+
+        // Cast Riposte (Burst) on Stygian -> +3|+0 (7|1) + Barrier
+        sPlay = CombatEngine.playCardFromHand(
+            sPlay.copy(priorityHolder = PriorityHolder.PLAYER),
+            "h_riposte",
+            targetUnitId = stygianUnit.instanceId
+        )
+        val riposted = sPlay.playerBoard.first { it.instanceId == stygianUnit.instanceId }
+        assertEquals(7, riposted.power)
+        assertTrue(riposted.hasBarrier)
+
+        // Cast Despair (Slow -> stack) on Stygian -> deals 7 to Enemy Nexus & kills Stygian
+        sPlay = CombatEngine.playCardFromHand(sPlay, "h_despair", targetUnitId = riposted.instanceId)
+        val afterDespair = CombatEngine.resolveSpellStack(sPlay)
+        assertEquals(38, afterDespair.enemyNexusHp)
+        assertFalse(afterDespair.playerBoard.any { it.instanceId == riposted.instanceId })
+
+        // Evershade Stalker Nightfall summons Ephemeral Skittering Recluse WITHOUT triggering skill_skittering_recluse
+        val stalker = HandCardInstance("h_stalk", CardCatalog.getCard("card_evershade_stalker"), effectiveCost = 5)
+        val recluse = HandCardInstance("h_rec", CardCatalog.getCard("card_skittering_recluse"), effectiveCost = 3)
+        var sNight = CombatState(
+            encounterNode = b118,
+            adventure = adv,
+            championId = "champ_anivia",
+            starLevel = 1,
+            equippedRelics = emptyList(),
+            activePowers = emptyList(),
+            mutators = emptyList(),
+            playerNexusHp = 30,
+            playerMaxHp = 30,
+            enemyNexusHp = 35,
+            enemyMaxHp = 35,
+            playerMana = 10,
+            playerMaxMana = 10,
+            playerCardsPlayedThisRound = 1,
+            playerHand = listOf(stalker, recluse),
+            enemyBoard = listOf(UnitOnBoard("e_1", CardCatalog.getCard("card_cithria"), false, 2, 2, 2, emptySet())),
+            playerHasAttackToken = true,
+            phase = CombatPhase.MAIN_ACTION_PHASE,
+            priorityHolder = PriorityHolder.PLAYER
+        )
+        sNight = CombatEngine.playCardFromHand(sNight, "h_stalk")
+        assertTrue(sNight.spellStack.isEmpty())
+        assertTrue(sNight.playerBoard.any { it.template.id == "card_skittering_recluse" && it.keywords.contains(Keyword.EPHEMERAL) })
+
+        // Direct Skittering Recluse summon queues skill_skittering_recluse -> deals 1 to all enemies & Nexus
+        sNight = CombatEngine.playCardFromHand(
+            sNight.copy(priorityHolder = PriorityHolder.PLAYER),
+            "h_rec"
+        )
+        assertEquals(1, sNight.spellStack.size)
+        val afterSkill = CombatEngine.resolveSpellStack(sNight)
+        assertEquals(34, afterSkill.enemyNexusHp)
+        assertEquals(1, afterSkill.enemyBoard.first { it.instanceId == "e_1" }.health)
     }
 }

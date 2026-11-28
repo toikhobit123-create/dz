@@ -102,6 +102,17 @@ internal object SpellResolver {
             combatLog = logs
         )
 
+        val manaHealCount = card.attachedItems.count { it.onPlayHealNexusEqualToCurrentMana }
+        if (manaHealCount > 0 && s.playerMana > 0) {
+            val healAmt = s.playerMana * manaHealCount
+            val healedHp = minOf(s.playerMaxHp, s.playerNexusHp + healAmt)
+            val actualHeal = healedHp - s.playerNexusHp
+            s = s.copy(playerNexusHp = healedHp)
+            if (actualHeal > 0) {
+                logs.add("${card.template.name} (Suối Nguồn Sinh Lực): Hồi +$actualHeal Máu Nhà Chính!")
+            }
+        }
+
         s = PowerResolver.onCreatedCardPlayed(s, card, logs)
 
         if (card.isCreated) {
@@ -444,9 +455,10 @@ internal object SpellResolver {
         logs: MutableList<String>,
         forceEphemeral: Boolean = false,
         targetUnitId: String? = null,
+        suppressSkill: Boolean = false,
         rng: Random = Random.Default
     ): Pair<CombatState, String?> =
-        com.example.engine.summonPlayerUnit(state, card, logs, forceEphemeral, targetUnitId, rng)
+        com.example.engine.summonPlayerUnit(state, card, logs, forceEphemeral, targetUnitId, suppressSkill, rng)
 
     fun summonEnemyUnitFromPool(
         state: CombatState,
@@ -455,9 +467,11 @@ internal object SpellResolver {
         logs: MutableList<String>,
         forceEphemeral: Boolean = false,
         sacrificeTargetId: String? = null,
+        suppressSkill: Boolean = false,
+        removeFromHand: Boolean = false,
         rng: Random = Random.Default
     ): CombatState =
-        com.example.engine.summonEnemyUnitFromPool(state, chosen, spendMana, logs, forceEphemeral, sacrificeTargetId, rng)
+        com.example.engine.summonEnemyUnitFromPool(state, chosen, spendMana, logs, forceEphemeral, sacrificeTargetId, suppressSkill, removeFromHand, rng)
 
     fun applyEncroachingMistSummonBuff(
         state: CombatState,

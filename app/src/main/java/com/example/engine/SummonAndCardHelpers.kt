@@ -9,12 +9,33 @@ import com.example.model.Region
 import com.example.model.UnitOnBoard
 import kotlin.random.Random
 
+internal val spiderCardIds = setOf(
+    "card_spiderling",
+    "card_frenzied_skitterer",
+    "card_arachnoid_horror",
+    "card_skittering_recluse"
+)
+
+internal fun grantEnemyRoyalStrengthIfEligible(
+    state: CombatState,
+    unitId: String,
+    logs: MutableList<String>
+): CombatState {
+    if (RoundEngine.canonicalEnemyPowerKey(state.encounterNode.enemyPowerTitle) != "ROYAL_STRENGTH") return state
+    val target = state.enemyBoard.find { it.instanceId == unitId && it.template.type != CardType.LANDMARK } ?: return state
+    logs.add("Sức Mạnh Hoàng Gia ban thêm +1|+1 cho ${target.template.name}!")
+    return state.copy(enemyBoard = state.enemyBoard.map {
+        if (it.instanceId == unitId) it.copy(power = it.power + 1, health = it.health + 1, maxHealth = it.maxHealth + 1) else it
+    })
+}
+
 internal fun summonPlayerUnit(
     state: CombatState,
     card: HandCardInstance,
     logs: MutableList<String>,
     forceEphemeral: Boolean = false,
     targetUnitId: String? = null,
+    suppressSkill: Boolean = false,
     rng: Random = Random.Default
 ): Pair<CombatState, String?> {
     if (state.playerBoard.size >= 6) return state to null
@@ -90,6 +111,12 @@ internal fun summonPlayerUnit(
         logs.add("Hừng Đông kích hoạt trên ${tmpl.name} (+1|+1 & Thách Đấu)!")
     }
 
+    val stygianNightfallBuff = if (tmpl.id == "card_stygian_onlooker" && s.playerCardsPlayedThisRound > 1) 2 else 0
+    if (stygianNightfallBuff > 0) {
+        power += stygianNightfallBuff
+        logs.add("Chạng Vạng: Điểu Styx nhận +2|+0 trong vòng này!")
+    }
+
     val relicSpiritCount = if (tmpl.isChampion) s.equippedRelics.sumOf { it.spiritStacks } else 0
     val spiritCount = tmpl.spiritStacks + card.attachedItems.sumOf { it.spiritStacks } + relicSpiritCount
     power += spiritCount
@@ -120,6 +147,14 @@ internal fun summonPlayerUnit(
     }
 
     val isAllyUnit = tmpl.type != CardType.LANDMARK
+    if (isAllyUnit && keywords.contains(Keyword.EPHEMERAL)) {
+        val shepherdCount = s.playerBoard.count { it.template.id == "card_soul_shepherd" && !it.isSilenced }
+        if (shepherdCount > 0) {
+            power += shepherdCount
+            health += shepherdCount
+            logs.add("Kẻ Dẫn Dắt Linh Hồn ban +$shepherdCount|+$shepherdCount cho ${tmpl.name}!")
+        }
+    }
     val summonMod = PowerResolver.applySummonStatModifiers(
         state = s,
         card = card,
@@ -175,8 +210,9 @@ internal fun summonPlayerUnit(
 
     val updatedBoard = PowerResolver.shareKeywordsOnSummon(s, unit)
 
-    val updatedTempPow = if (grandPlazaBonusPow > 0) {
-        s.roundTempPowerBuffs + (unitId to ((s.roundTempPowerBuffs[unitId] ?: 0) + grandPlazaBonusPow))
+    val totalTempPow = grandPlazaBonusPow + stygianNightfallBuff
+    val updatedTempPow = if (totalTempPow > 0) {
+        s.roundTempPowerBuffs + (unitId to ((s.roundTempPowerBuffs[unitId] ?: 0) + totalTempPow))
     } else s.roundTempPowerBuffs
     val updatedTempHp = if (grandPlazaBonusHp > 0) {
         s.roundTempHealthBuffs + (unitId to ((s.roundTempHealthBuffs[unitId] ?: 0) + grandPlazaBonusHp))
@@ -192,6 +228,22 @@ internal fun summonPlayerUnit(
         roundTempHealthBuffs = updatedTempHp,
         roundTempKeywords = updatedTempKws
     )
+
+    if (isAllyUnit) {
+        val vanguardIds = s.playerBoard
+            .filter { it.instanceId != unitId && it.template.id == "card_vanguard_defender" && !it.isSilenced }
+            .map { it.instanceId }
+        if (vanguardIds.isNotEmpty()) {
+            s = s.copy(playerBoard = s.playerBoard.map { u ->
+                if (u.instanceId in vanguardIds) {
+                    RoundEngine.applyPluckyPoroEmpowerment(
+                        u.copy(power = u.power + 1, health = u.health + 1, maxHealth = u.maxHealth + 1)
+                    )
+                } else u
+            })
+            logs.add("Binh Tiên Phong nhận +1|+1 khi đồng minh được triệu hồi!")
+        }
+    }
 
     s = PowerResolver.onPostAllySummonEffects(s, unitId, unit, isAllyUnit, logs)
     s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
@@ -329,6 +381,53 @@ internal fun summonPlayerUnit(
         "card_encroaching_mist" -> {
             s = applyEncroachingMistSummonBuff(s, forPlayer = true, logs = logs)
         }
+        "card_frenzied_skitterer" -> {
+            val hasSpiderAllies = s.playerBoard.any { it.instanceId != unitId && it.template.id in spiderCardIds }
+            if (hasSpiderAllies) {
+                s = s.copy(playerBoard = s.playerBoard.map { u ->
+                    if (u.instanceId != unitId && u.template.id in spiderCardIds) {
+                        u.copy(power = u.power + 1)
+                    } else u
+                })
+            }
+            if (s.enemyBoard.any { it.template.type != CardType.LANDMARK && it.power > 0 }) {
+                val nextPow = s.roundTempPowerBuffs.toMutableMap()
+                s = s.copy(
+                    enemyBoard = s.enemyBoard.map { opp ->
+                        if (opp.template.type != CardType.LANDMARK && opp.power > 0) {
+                            val drop = minOf(1, opp.power)
+                            nextPow[opp.instanceId] = (nextPow[opp.instanceId] ?: 0) - drop
+                            opp.copy(power = opp.power - drop)
+                        } else opp
+                    },
+                    roundTempPowerBuffs = nextPow
+                )
+            }
+            logs.add("Nhện Điên Cuồng ban +1|+0 cho các Nhện đồng minh khác và giảm -1|-0 kẻ địch trong vòng này!")
+        }
+        "card_skittering_recluse" -> {
+            if (!suppressSkill) {
+                s = queueSkillToStack(
+                    state = s,
+                    skillCard = CardCatalog.getCard("skill_skittering_recluse"),
+                    sourceIsPlayer = true,
+                    logs = logs
+                )
+            }
+        }
+        "card_evershade_stalker" -> {
+            if (s.playerCardsPlayedThisRound > 1 && s.playerBoard.size < 6) {
+                s = summonPlayerUnit(
+                    state = s,
+                    card = RoundEngine.createHandInstance(CardCatalog.getCard("card_skittering_recluse")),
+                    logs = logs,
+                    forceEphemeral = true,
+                    suppressSkill = true,
+                    rng = activeRng
+                ).first
+                logs.add("Chạng Vạng: Bóng Đêm Bao Trùm triệu hồi 1 Quái Thú Chết Chóc Cảm Tử!")
+            }
+        }
         "card_avarosan_hearthguard" -> {
             s = RoundEngine.grantStatsToDeckUnits(s, count = null, powerGain = 1, healthGain = 1, logs = logs, sourceLabel = tmpl.name)
         }
@@ -415,6 +514,8 @@ internal fun summonEnemyUnitFromPool(
     logs: MutableList<String>,
     forceEphemeral: Boolean = false,
     sacrificeTargetId: String? = null,
+    suppressSkill: Boolean = false,
+    removeFromHand: Boolean = false,
     rng: Random = Random.Default
 ): CombatState {
     var s = state
@@ -485,8 +586,23 @@ internal fun summonEnemyUnitFromPool(
     }
 
     val combinedKeywords = chosen.keywords + extraKw
+    val stygianNightfallBuff = if (chosen.id == "card_stygian_onlooker" && s.enemyCardsPlayedThisRound > 1) 2 else 0
+    if (stygianNightfallBuff > 0) {
+        finalPow += stygianNightfallBuff
+        logs.add("Chạng Vạng: Điểu Styx của địch nhận +2|+0 trong vòng này!")
+    }
+    val shepherdCount = if (chosen.type != CardType.LANDMARK && combinedKeywords.contains(Keyword.EPHEMERAL)) {
+        s.enemyBoard.count { it.template.id == "card_soul_shepherd" && !it.isSilenced }
+    } else 0
+    if (shepherdCount > 0) {
+        finalPow += shepherdCount
+        finalHp += shepherdCount
+        logs.add("Kẻ Dẫn Dắt Linh Hồn của địch ban +$shepherdCount|+$shepherdCount cho ${chosen.name}!")
+    }
+
+    val unitId = "eu_${CombatEngine.generateId()}"
     val enemyUnit = UnitOnBoard(
-        instanceId = "eu_${CombatEngine.generateId()}",
+        instanceId = unitId,
         template = chosen,
         ownerIsPlayer = false,
         power = finalPow,
@@ -501,11 +617,38 @@ internal fun summonEnemyUnitFromPool(
         levelProgress = if (isMatchLeveledChamp && chosen.id == "card_viego") 20 else 0
     )
     logs.add("Địch triệu hồi ${chosen.name} (${enemyUnit.power}|${enemyUnit.health}).")
+    val nextTempPow = if (stygianNightfallBuff > 0) {
+        s.roundTempPowerBuffs + (unitId to ((s.roundTempPowerBuffs[unitId] ?: 0) + stygianNightfallBuff))
+    } else s.roundTempPowerBuffs
     s = s.copy(
         enemyMana = maxOf(0, s.enemyMana - spendMana),
-        enemyHand = removeFirstTemplate(s.enemyHand, chosen.id),
-        enemyBoard = s.enemyBoard + enemyUnit
+        enemyHand = if (removeFromHand) removeFirstTemplate(s.enemyHand, chosen.id) else s.enemyHand,
+        enemyBoard = s.enemyBoard + enemyUnit,
+        roundTempPowerBuffs = nextTempPow
     )
+
+    if (shepherdCount > 0) {
+        repeat(shepherdCount) {
+            s = grantEnemyRoyalStrengthIfEligible(s, unitId, logs)
+        }
+    }
+
+    if (chosen.type != CardType.LANDMARK) {
+        val vanguardIds = s.enemyBoard
+            .filter { it.instanceId != unitId && it.template.id == "card_vanguard_defender" && !it.isSilenced }
+            .map { it.instanceId }
+        if (vanguardIds.isNotEmpty()) {
+            s = s.copy(enemyBoard = s.enemyBoard.map { u ->
+                if (u.instanceId in vanguardIds) {
+                    u.copy(power = u.power + 1, health = u.health + 1, maxHealth = u.maxHealth + 1)
+                } else u
+            })
+            logs.add("Binh Tiên Phong của địch nhận +1|+1 khi đồng minh được triệu hồi!")
+            vanguardIds.forEach { defId ->
+                s = grantEnemyRoyalStrengthIfEligible(s, defId, logs)
+            }
+        }
+    }
 
     s = grantFleetfeatherChallengerOnSummon(s, newlySummonedId = enemyUnit.instanceId, forPlayer = false)
 
@@ -521,6 +664,7 @@ internal fun summonEnemyUnitFromPool(
                     } else u
                 })
                 logs.add("Người Giữ Gươm Laurent ban +2|+2 cho ${ally.template.name}!")
+                s = grantEnemyRoyalStrengthIfEligible(s, ally.instanceId, logs)
             }
         }
         "card_tiana_crownguard" -> {
@@ -542,6 +686,57 @@ internal fun summonEnemyUnitFromPool(
         "card_encroaching_mist" -> {
             s = applyEncroachingMistSummonBuff(s, forPlayer = false, logs = logs)
         }
+        "card_frenzied_skitterer" -> {
+            val spiderAllyIds = s.enemyBoard
+                .filter { it.instanceId != enemyUnit.instanceId && it.template.id in spiderCardIds }
+                .map { it.instanceId }
+            if (spiderAllyIds.isNotEmpty()) {
+                s = s.copy(enemyBoard = s.enemyBoard.map { u ->
+                    if (u.instanceId in spiderAllyIds) u.copy(power = u.power + 1) else u
+                })
+                spiderAllyIds.forEach { spId ->
+                    s = grantEnemyRoyalStrengthIfEligible(s, spId, logs)
+                }
+            }
+            if (s.playerBoard.any { it.template.type != CardType.LANDMARK && it.power > 0 }) {
+                val nextPow = s.roundTempPowerBuffs.toMutableMap()
+                s = s.copy(
+                    playerBoard = s.playerBoard.map { opp ->
+                        if (opp.template.type != CardType.LANDMARK && opp.power > 0) {
+                            val drop = minOf(1, opp.power)
+                            nextPow[opp.instanceId] = (nextPow[opp.instanceId] ?: 0) - drop
+                            opp.copy(power = opp.power - drop)
+                        } else opp
+                    },
+                    roundTempPowerBuffs = nextPow
+                )
+            }
+            logs.add("Nhện Điên Cuồng của địch ban +1|+0 cho Nhện đồng minh và giảm -1|-0 quân bạn trong vòng này!")
+        }
+        "card_skittering_recluse" -> {
+            if (!suppressSkill) {
+                s = queueSkillToStack(
+                    state = s,
+                    skillCard = CardCatalog.getCard("skill_skittering_recluse"),
+                    sourceIsPlayer = false,
+                    logs = logs
+                )
+            }
+        }
+        "card_evershade_stalker" -> {
+            if (s.enemyCardsPlayedThisRound > 1 && s.enemyBoard.size < 6) {
+                s = summonEnemyUnitFromPool(
+                    state = s,
+                    chosen = CardCatalog.getCard("card_skittering_recluse"),
+                    spendMana = 0,
+                    logs = logs,
+                    forceEphemeral = true,
+                    suppressSkill = true,
+                    rng = activeRng
+                )
+                logs.add("Chạng Vạng: Bóng Đêm Bao Trùm triệu hồi 1 Quái Thú Chết Chóc Cảm Tử!")
+            }
+        }
     }
 
     if (s.championId == "champ_tryndamere" &&
@@ -553,6 +748,156 @@ internal fun summonEnemyUnitFromPool(
         s = s.copy(enemySummonedThisRound = true)
         s = CombatResolutionEngine.frostbiteUnit(s, enemyUnit.instanceId, isEnemy = true, isSpell = false, fromAllyEffect = false, logs = logs)
         logs.add("Địa Hình Hiểm Trở (Tryndamere 4★): Đóng Băng ${chosen.name}!")
+    }
+    return CombatEngine.advanceRngStep(s, rng)
+}
+
+internal fun summonEphemeralCopy11(
+    state: CombatState,
+    targetUnitId: String,
+    forPlayer: Boolean,
+    logs: MutableList<String>,
+    rng: Random = Random.Default
+): CombatState {
+    var s = state
+    val activeRng = CombatEngine.resolveRng(s, rng)
+    val board = if (forPlayer) s.playerBoard else s.enemyBoard
+    if (board.size >= 6) return s
+    val target = board.find { it.instanceId == targetUnitId && it.template.type != CardType.LANDMARK } ?: return s
+    val tmpl = target.template
+    val copyKeywords = tmpl.keywords + Keyword.EPHEMERAL
+
+    var pow = 1
+    var hp = 1
+    val shepherdCount = board.count { it.template.id == "card_soul_shepherd" && !it.isSilenced }
+    if (shepherdCount > 0) {
+        pow += shepherdCount
+        hp += shepherdCount
+    }
+
+    val copyId = if (forPlayer) "u_${CombatEngine.generateId()}" else "eu_${CombatEngine.generateId()}"
+    val rawUnit = UnitOnBoard(
+        instanceId = copyId,
+        template = tmpl,
+        ownerIsPlayer = forPlayer,
+        power = pow,
+        health = hp,
+        maxHealth = hp,
+        keywords = copyKeywords,
+        impactStacks = tmpl.impactStacks,
+        spiritStacks = tmpl.spiritStacks,
+        hasBarrier = copyKeywords.contains(Keyword.BARRIER),
+        hasSpellShield = copyKeywords.contains(Keyword.SPELLSHIELD),
+        hasDeathless = copyKeywords.contains(Keyword.DEATHLESS),
+        isLeveledUp = target.isLeveledUp,
+        levelProgress = if (target.isLeveledUp && tmpl.id == "card_viego") 20 else 0
+    )
+
+    s = if (forPlayer) {
+        val unit = RoundEngine.applyPluckyPoroEmpowerment(PowerResolver.applyPlayerBoardAuras(rawUnit, s))
+        val updatedBoard = PowerResolver.shareKeywordsOnSummon(s, unit)
+        val newSeen = s.playerUniqueKeywordsSeen + unit.keywords.filter { it.isSharablePositive }
+        s.copy(playerBoard = updatedBoard + unit, playerUniqueKeywordsSeen = newSeen)
+    } else {
+        s.copy(enemyBoard = s.enemyBoard + rawUnit)
+    }
+    logs.add("Triệu hồi bản sao Cảm Tử 1|1 của ${tmpl.name} (${pow}|${hp})!")
+
+    if (!forPlayer && shepherdCount > 0) {
+        repeat(shepherdCount) {
+            s = grantEnemyRoyalStrengthIfEligible(s, copyId, logs)
+        }
+    }
+
+    val liveBoard = if (forPlayer) s.playerBoard else s.enemyBoard
+    val vanguardIds = liveBoard
+        .filter { it.instanceId != copyId && it.template.id == "card_vanguard_defender" && !it.isSilenced }
+        .map { it.instanceId }
+    if (vanguardIds.isNotEmpty()) {
+        val updatedVanguardBoard = liveBoard.map { u ->
+            if (u.instanceId in vanguardIds) u.copy(power = u.power + 1, health = u.health + 1, maxHealth = u.maxHealth + 1) else u
+        }
+        s = if (forPlayer) s.copy(playerBoard = updatedVanguardBoard) else s.copy(enemyBoard = updatedVanguardBoard)
+        if (!forPlayer) {
+            vanguardIds.forEach { defId -> s = grantEnemyRoyalStrengthIfEligible(s, defId, logs) }
+        }
+    }
+
+    s = grantFleetfeatherChallengerOnSummon(s, newlySummonedId = copyId, forPlayer = forPlayer)
+
+    when (tmpl.id) {
+        "card_laurent_bladekeeper" -> {
+            val curBoard = if (forPlayer) s.playerBoard else s.enemyBoard
+            val ally = curBoard
+                .filter { it.instanceId != copyId && it.template.type != CardType.LANDMARK }
+                .maxByOrNull { it.effectivePower }
+            if (ally != null) {
+                val nextBoard = curBoard.map { u ->
+                    if (u.instanceId == ally.instanceId) u.copy(power = u.power + 2, health = u.health + 2, maxHealth = u.maxHealth + 2) else u
+                }
+                s = if (forPlayer) s.copy(playerBoard = nextBoard) else s.copy(enemyBoard = nextBoard)
+                logs.add("Người Giữ Gươm Laurent ban +2|+2 cho ${ally.template.name}!")
+                if (!forPlayer) s = grantEnemyRoyalStrengthIfEligible(s, ally.instanceId, logs)
+            }
+        }
+        "card_tiana_crownguard" -> {
+            val curBoard = if (forPlayer) s.playerBoard else s.enemyBoard
+            val nextBoard = curBoard.map { u -> u.copy(keywords = u.keywords + Keyword.TOUGH) }
+            s = if (forPlayer) s.copy(playerBoard = nextBoard) else s.copy(enemyBoard = nextBoard)
+        }
+        "card_fading_icon" -> {
+            val spiderTmpl = CardCatalog.getCard("card_spiderling")
+            if (forPlayer && s.playerBoard.size < 6) {
+                s = summonPlayerUnit(s, RoundEngine.createHandInstance(spiderTmpl), logs, rng = activeRng).first
+            } else if (!forPlayer && s.enemyBoard.size < 6) {
+                s = summonEnemyUnitFromPool(s, spiderTmpl, spendMana = 0, logs = logs, rng = activeRng)
+            }
+        }
+        "card_camavoran_soldier", "card_invasive_hydravine" -> {
+            val mistTmpl = CardCatalog.getCard("card_encroaching_mist")
+            if (forPlayer && s.playerBoard.size < 6) {
+                s = summonPlayerUnit(s, RoundEngine.createHandInstance(mistTmpl), logs, rng = activeRng).first
+            } else if (!forPlayer && s.enemyBoard.size < 6) {
+                s = summonEnemyUnitFromPool(s, mistTmpl, spendMana = 0, logs = logs, rng = activeRng)
+            }
+        }
+        "card_encroaching_mist" -> {
+            s = applyEncroachingMistSummonBuff(s, forPlayer = forPlayer, logs = logs)
+        }
+        "card_frenzied_skitterer" -> {
+            val curBoard = if (forPlayer) s.playerBoard else s.enemyBoard
+            val spiderIds = curBoard.filter { it.instanceId != copyId && it.template.id in spiderCardIds }.map { it.instanceId }
+            if (spiderIds.isNotEmpty()) {
+                val nextBoard = curBoard.map { u -> if (u.instanceId in spiderIds) u.copy(power = u.power + 1) else u }
+                s = if (forPlayer) s.copy(playerBoard = nextBoard) else s.copy(enemyBoard = nextBoard)
+                if (!forPlayer) spiderIds.forEach { spId -> s = grantEnemyRoyalStrengthIfEligible(s, spId, logs) }
+            }
+            val oppBoard = if (forPlayer) s.enemyBoard else s.playerBoard
+            if (oppBoard.any { it.template.type != CardType.LANDMARK && it.power > 0 }) {
+                val nextPow = s.roundTempPowerBuffs.toMutableMap()
+                val nextOpp = oppBoard.map { opp ->
+                    if (opp.template.type != CardType.LANDMARK && opp.power > 0) {
+                        val drop = minOf(1, opp.power)
+                        nextPow[opp.instanceId] = (nextPow[opp.instanceId] ?: 0) - drop
+                        opp.copy(power = opp.power - drop)
+                    } else opp
+                }
+                s = if (forPlayer) s.copy(enemyBoard = nextOpp, roundTempPowerBuffs = nextPow) else s.copy(playerBoard = nextOpp, roundTempPowerBuffs = nextPow)
+            }
+        }
+        "card_skittering_recluse" -> {
+            s = queueSkillToStack(
+                state = s,
+                skillCard = CardCatalog.getCard("skill_skittering_recluse"),
+                sourceIsPlayer = forPlayer,
+                logs = logs
+            )
+        }
+    }
+
+    if (forPlayer) {
+        s = PowerResolver.onPostAllySummonEffects(s, copyId, rawUnit, isAllyUnit = true, logs = logs)
+        s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
     }
     return CombatEngine.advanceRngStep(s, rng)
 }

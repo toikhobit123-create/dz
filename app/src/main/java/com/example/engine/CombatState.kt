@@ -97,6 +97,8 @@ data class CombatState(
     val playerGraveyard: List<CardTemplate> = emptyList(),
     val enemyHand: List<CardTemplate> = emptyList(),
     val enemyDrawPool: List<CardTemplate> = emptyList(),
+    val enemyDrawPile: List<CardTemplate> = emptyList(),
+    val hasFiniteEnemyDeck: Boolean = false,
     val enemyGraveyard: List<CardTemplate> = emptyList(),
 
     val playerBoard: List<UnitOnBoard> = emptyList(),
@@ -141,6 +143,10 @@ data class CombatState(
     val enemyNexusStrikesCount: Int = 0,
     val playerReputationStrikes: Int = 0,
 
+    val enemyCardsPlayedThisRound: Int = 0,
+    val playerDeadSharkChariots: Int = 0,
+    val enemyDeadSharkChariots: Int = 0,
+    val enemyUnitsDiedThisRound: List<CardTemplate> = emptyList(),
     val enemyMistStatBonus: Int = 0,
     val enemyViegoStatBonus: Int = 0,
     val playerMistStatBonus: Int = 0,
@@ -313,6 +319,11 @@ data class CombatState(
             card.template.effectType == CardEffectType.POSSESS_UNIT &&
                 (enemyBoard.none { it.template.type != CardType.LANDMARK } || playerBoard.size >= 6) ->
                 if (playerBoard.size >= 6) "Hàng chờ đã đầy (6/6)" else "Không có kẻ địch để Chiếm Hữu"
+            (card.template.effectType == CardEffectType.RIPOSTE_BUFF ||
+                card.template.effectType == CardEffectType.SUMMON_EPHEMERAL_COPY_1_1 ||
+                card.template.effectType == CardEffectType.VIEGO_DESPAIR) &&
+                playerBoard.none { it.template.type != CardType.LANDMARK } ->
+                "Cần có đồng minh trên bàn"
             card.template.type == CardType.EQUIPMENT && playerBoard.isEmpty() -> "Cần có đồng minh trên bàn"
             card.template.spellSpeed == SpellSpeed.FAST && isInCombat && playerFastSpellUsedInCombat ->
                 "Mỗi đợt giao tranh chỉ dùng 1 Phép Nhanh"

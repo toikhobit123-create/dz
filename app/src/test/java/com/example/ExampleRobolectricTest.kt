@@ -1976,7 +1976,7 @@ class ExampleRobolectricTest {
   @Test
   fun `fioraKillCounterAndInfiniteEnemyDeckRenderOnCombatScreen`() {
     val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-    val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+    val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
     val fioraUnit = UnitOnBoard(
       instanceId = "e_fiora_ui",
       template = CardCatalog.getCard("card_fiora"),

@@ -28,7 +28,8 @@ data class ItemTemplate(
     val farsightGameStartDraw: Boolean = false,
     val refillManaOnPlay: Int = 0,
     val grantRandomKeywordOnSummon: Boolean = false,
-    val forSpellsOnly: Boolean = false
+    val forSpellsOnly: Boolean = false,
+    val onPlayHealNexusEqualToCurrentMana: Boolean = false
 )
 
 @Immutable
@@ -117,7 +118,13 @@ enum class CardEffectType {
     BATTLE_FURY,
     CALL_TO_ARMS,
     TRYNDAMERE_CHAMPION_SPELL,
-    CALL_TO_ARMS_EFFECT
+    CALL_TO_ARMS_EFFECT,
+    RIPOSTE_BUFF,
+    RANGERS_RESOLVE_BUFF,
+    SUMMON_SPIDERS,
+    SUMMON_EPHEMERAL_COPY_1_1,
+    SKITTERING_RECLUSE_SKILL,
+    VIEGO_DESPAIR
 }
 
 /** 1. Loại mục tiêu người chơi có thể chỉ định */

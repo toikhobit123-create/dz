@@ -266,7 +266,7 @@ class ChampionsAndRelicsUnitTest {
     @Test
     fun `aniviaSixStarFrostbitesFioraAfterChallengerShowdownBuffLeavesZeroPower`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
         val fioraUnit = UnitOnBoard(
             instanceId = "e_fiora",
             template = CardCatalog.getCard("card_fiora"),
@@ -329,7 +329,7 @@ class ChampionsAndRelicsUnitTest {
     @Test
     fun `challengerShowdownTempHealthExpirationKillsUnitAtZeroHp`() {
         val adv = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = adv.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = adv.mapNodes.first { it.id == "s5_fiora" }
         val challenger35 = UnitOnBoard(
             instanceId = "e_35",
             template = CardCatalog.getCard("card_fleetfeather_tracker"),
@@ -1307,9 +1307,9 @@ class ChampionsAndRelicsUnitTest {
         )
         val newEnemyViego = afterSecondEnemyViego.enemyBoard.last { it.template.id == "card_viego" }
         assertTrue(newEnemyViego.isLeveledUp)
-        // Base 6|5 + 1|1 (Encroaching Mist from sacrifice death) + 1|1 (Lv2 bonus) = 8|7
+        // Base 6|6 + 1|1 (Encroaching Mist from sacrifice death) + 1|2 (Lv2 bonus) = 8|9
         assertEquals(8, newEnemyViego.power)
-        assertEquals(7, newEnemyViego.health)
+        assertEquals(9, newEnemyViego.health)
         // Player's Viego must still enter at Lv1
         val afterPlayerViego = CombatEngine.playCardFromHand(afterEnemyViegoLv, "hc_p_viego")
         assertFalse(afterPlayerViego.playerBoard.single().isLeveledUp)
@@ -1561,7 +1561,7 @@ class ChampionsAndRelicsUnitTest {
     @Test
     fun `lethal temp hp expiry is driven by encounter modifier without hardcoded FIORA_SHOWDOWN branch`() {
         val shadowIsles = AdventureCatalog.getAdventure("adv_shadow_isles_5star")
-        val fioraNode = shadowIsles.mapNodes.first { it.id == "si_midboss_fiora" }
+        val fioraNode = shadowIsles.mapNodes.first { it.id == "s5_fiora" }
         assertTrue(fioraNode.enemyModifiers.any { it.id == "mod_lethal_temp_hp_expiry" })
 
         val demacia = AdventureCatalog.getAdventure("adv_demacia_outskirts")

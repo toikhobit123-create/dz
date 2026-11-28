@@ -71,6 +71,13 @@ internal fun canPlayCard(
     ) {
         return false
     }
+    if ((card.effectType == CardEffectType.RIPOSTE_BUFF ||
+            card.effectType == CardEffectType.SUMMON_EPHEMERAL_COPY_1_1 ||
+            card.effectType == CardEffectType.VIEGO_DESPAIR) &&
+        board.none { it.template.type != CardType.LANDMARK }
+    ) {
+        return false
+    }
 
     if (type == CardType.EQUIPMENT && board.isEmpty()) return false
 

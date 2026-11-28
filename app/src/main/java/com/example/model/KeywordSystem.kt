@@ -319,6 +319,11 @@ enum class Keyword(
         "Hừng Đông", KeywordCategory.CARD_PROPERTY, false, false,
         "Nhận hiệu ứng cộng thêm nếu đây là lá bài ĐẦU TIÊN bạn sử dụng trong vòng đấu."
     ),
+    NIGHTFALL(
+        "Nightfall",
+        "Chạng Vạng", KeywordCategory.CARD_PROPERTY, false, false,
+        "Nhận hiệu ứng cộng thêm nếu đây không phải lá bài đầu tiên được sử dụng trong vòng đấu."
+    ),
     SUPPORT(
         "Support",
         "Hỗ Trợ", KeywordCategory.CARD_PROPERTY, false, false,

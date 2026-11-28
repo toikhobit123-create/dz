@@ -623,6 +623,7 @@ internal fun recordUnitDeathSideEffects(
     s = if (isEnemy) {
         s.copy(
             enemyAllyDiedThisRound = true,
+            enemyUnitsDiedThisRound = s.enemyUnitsDiedThisRound + deadUnit.template,
             tempPossessedReturns = s.tempPossessedReturns - deadUnit.instanceId
         )
     } else {
@@ -638,14 +639,70 @@ internal fun recordUnitDeathSideEffects(
         )
     }
 
-    // Quý Tộc (Last Breath): Triệu hồi 1 Nhện (1/1)
-    if (!deadUnit.isSilenced && deadUnit.template.id == "card_hapless_aristocrat") {
-        val spiderTmpl = CardCatalog.getCard("card_spiderling")
-        if (isEnemy && s.enemyBoard.size < 6) {
-            s = summonEnemyUnitFromPool(s, spiderTmpl, spendMana = 0, logs = logs, rng = activeRng)
-        } else if (!isEnemy && s.playerBoard.size < 6) {
-            s = summonPlayerUnit(s, RoundEngine.createHandInstance(spiderTmpl), logs, rng = activeRng).first
+    if (!deadUnit.isSilenced) {
+        when (deadUnit.template.id) {
+            // Quý Tộc (Last Breath): Triệu hồi 1 Nhện (1/1)
+            "card_hapless_aristocrat" -> {
+                val spiderTmpl = CardCatalog.getCard("card_spiderling")
+                if (isEnemy && s.enemyBoard.size < 6) {
+                    s = summonEnemyUnitFromPool(s, spiderTmpl, spendMana = 0, logs = logs, rng = activeRng)
+                } else if (!isEnemy && s.playerBoard.size < 6) {
+                    s = summonPlayerUnit(s, RoundEngine.createHandInstance(spiderTmpl), logs, rng = activeRng).first
+                }
+            }
+            // Lão Ngư Vô Lo -> triệu hồi 1 Hiểm Họa Biển Sâu (4|4) Cảm Tử
+            "card_old_timer" -> {
+                val horror = CardCatalog.getCard("card_abyssal_horror")
+                if (isEnemy && s.enemyBoard.size < 6) {
+                    s = summonEnemyUnitFromPool(s, horror, spendMana = 0, logs = logs, rng = activeRng)
+                } else if (!isEnemy && s.playerBoard.size < 6) {
+                    s = summonPlayerUnit(s, RoundEngine.createHandInstance(horror), logs, rng = activeRng).first
+                }
+            }
+            // Cá Mập Chiến Xa -> tăng bộ đếm hồi sinh khi đồng minh Cảm Tử tấn công
+            "card_shark_chariot" -> {
+                s = if (isEnemy) {
+                    s.copy(enemyDeadSharkChariots = s.enemyDeadSharkChariots + 1)
+                } else {
+                    s.copy(playerDeadSharkChariots = s.playerDeadSharkChariots + 1)
+                }
+            }
+            // Ma Phiền Toái -> tráo 2 bản sao vào bộ bài đối thủ
+            "card_pesky_specter" -> {
+                val pesky = CardCatalog.getCard("card_pesky_specter")
+                if (isEnemy) {
+                    val nextPile = (s.playerDrawPile + List(2) { RoundEngine.createHandInstance(pesky, isCreated = true) }).shuffled(activeRng)
+                    s = s.copy(playerDrawPile = nextPile)
+                    logs.add("Ma Phiền Toái tráo 2 bản sao vào bộ bài của bạn!")
+                } else {
+                    val nextEnemyPile = (s.enemyDrawPile + List(2) { pesky }).shuffled(activeRng)
+                    s = s.copy(enemyDrawPile = nextEnemyPile)
+                    logs.add("Ma Phiền Toái tráo 2 bản sao vào bộ bài địch!")
+                }
+            }
         }
+    }
+
+    val powerKey = RoundEngine.canonicalEnemyPowerKey(s.encounterNode.enemyPowerTitle)
+    if (isEnemy && powerKey == "CREEPING_WEB" && deadUnit.template.id in spiderCardIds) {
+        s = dealDamageToPlayerNexus(s, 1, logs)
+        logs.add("Lưới Nhện Rình Rập gây 1 sát thương lên Nhà Chính của bạn!")
+    }
+    if (powerKey == "CURSE_OF_TORMENT") {
+        s = if (isEnemy) {
+            s.copy(enemyBoard = s.enemyBoard.map {
+                if (it.template.type != CardType.LANDMARK) {
+                    it.copy(power = it.power + 1, health = it.health + 1, maxHealth = it.maxHealth + 1)
+                } else it
+            })
+        } else {
+            s.copy(playerBoard = s.playerBoard.map {
+                if (it.template.type != CardType.LANDMARK) {
+                    it.copy(power = it.power + 1, health = it.health + 1, maxHealth = it.maxHealth + 1)
+                } else it
+            })
+        }
+        logs.add("Lời Nguyền Thống Khổ ban +1|+1 cho các đơn vị còn lại!")
     }
 
     // Viego theo dõi đồng minh hy sinh (20+ Sức Mạnh -> Thăng Cấp Lv2; lần đầu mỗi vòng triệu hồi Màn Sương Xâm Chiếm)

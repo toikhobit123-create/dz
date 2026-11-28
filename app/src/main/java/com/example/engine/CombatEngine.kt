@@ -1,6 +1,8 @@
 package com.example.engine
 
+import com.example.model.AdventureCatalog
 import com.example.model.AdventureConfig
+import com.example.model.CardCatalog
 import com.example.model.CardTemplate
 import com.example.model.ChampionLoadout
 import com.example.model.HandCardInstance
@@ -52,6 +54,24 @@ object CombatEngine {
     ): Int = RoundEngine.computeTurnRegularMana(turn, hasPower2, hasPower5, bonusManaGems)
 
     internal fun canonicalEnemyPowerKey(title: String): String = RoundEngine.canonicalEnemyPowerKey(title)
+
+    fun startCombat(
+        runState: RunState,
+        node: MapNode,
+        rng: Random = Random.Default,
+        rngSeed: Long? = null
+    ): CombatState {
+        val adventure = AdventureCatalog.getAdventure(runState.adventureId)
+        val loadout = ChampionLoadout(championId = runState.championId)
+        return createEncounter(
+            runState = runState,
+            loadout = loadout,
+            adventure = adventure,
+            node = node,
+            rng = rng,
+            rngSeed = rngSeed
+        )
+    }
 
     fun createEncounter(
         runState: RunState,
@@ -197,9 +217,10 @@ object CombatEngine {
         logs: MutableList<String>,
         forceEphemeral: Boolean = false,
         targetUnitId: String? = null,
+        suppressSkill: Boolean = false,
         rng: Random = Random.Default
     ): Pair<CombatState, String?> =
-        SpellResolver.summonPlayerUnit(state, card, logs, forceEphemeral, targetUnitId, rng)
+        SpellResolver.summonPlayerUnit(state, card, logs, forceEphemeral, targetUnitId, suppressSkill, rng)
 
     internal fun summonEnemyUnitFromPool(
         state: CombatState,
@@ -208,8 +229,16 @@ object CombatEngine {
         logs: MutableList<String>,
         forceEphemeral: Boolean = false,
         sacrificeTargetId: String? = null,
+        suppressSkill: Boolean = false,
+        removeFromHand: Boolean = false,
         rng: Random = Random.Default
-    ): CombatState = SpellResolver.summonEnemyUnitFromPool(state, chosen, spendMana, logs, forceEphemeral, sacrificeTargetId, rng)
+    ): CombatState = SpellResolver.summonEnemyUnitFromPool(state, chosen, spendMana, logs, forceEphemeral, sacrificeTargetId, suppressSkill, removeFromHand, rng)
+
+    internal fun grantEnemyRoyalStrengthIfEligible(
+        state: CombatState,
+        unitId: String,
+        logs: MutableList<String>
+    ): CombatState = com.example.engine.grantEnemyRoyalStrengthIfEligible(state, unitId, logs)
 
     internal fun applyEncroachingMistSummonBuff(
         state: CombatState,
