@@ -381,7 +381,8 @@ fun HandCardInspectOverlay(
     onDismiss: () -> Unit,
     manaPreview: ManaPaymentPreview? = null,
     isFleeting: Boolean = card.isFleeting,
-    isLeveledUp: Boolean = false
+    isLeveledUp: Boolean = false,
+    spellSpeedOverride: com.example.model.SpellSpeed = card.template.spellSpeed
 ) {
     val resolvedCanPlay = canPlay && (manaPreview?.canPlay ?: true)
     Box(
@@ -440,6 +441,7 @@ fun HandCardInspectOverlay(
                         extraKeywords = card.extraKeywords + lvExtraKeywords,
                         isFleeting = isFleeting,
                         isLeveledUp = isLeveledUp,
+                        spellSpeedOverride = spellSpeedOverride,
                         playable = resolvedCanPlay
                     )
                     if (manaPreview != null) {

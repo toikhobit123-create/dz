@@ -245,6 +245,9 @@ internal object CombatResolutionEngine {
                     sourceLabel = atk.template.name
                 )
             }
+            if (atk.template.id == "card_tahm_kench" && atk.isLeveledUp && !atk.isSilenced) {
+                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = false, logs = logs)
+            }
         }
         if (attackers.isNotEmpty() && s.championId == "champ_tryndamere" && s.starLevel >= 2) {
             val allyIndices = s.playerDrawPile.mapIndexedNotNull { idx, c ->
@@ -1259,6 +1262,9 @@ internal object CombatResolutionEngine {
                     logs = logs,
                     sourceLabel = atk.template.name
                 )
+            }
+            if (playerIsAttacking && atk.template.id == "card_tahm_kench" && atk.isLeveledUp && !atk.isSilenced) {
+                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = false, logs = logs)
             }
         }
         if (playerIsAttacking && validAttackers.isNotEmpty() && s.championId == "champ_tryndamere" && s.starLevel >= 2) {

@@ -86,10 +86,11 @@ internal object SpellResolver {
             logs.add("${card.template.name} hồi +$itemManaRefill Năng Lượng.")
         }
 
+        val resolvedSpeed = state.effectiveSpellSpeed(card.template)
         val isInCombat = state.phase == CombatPhase.COMBAT_DECLARE_ATTACK_PHASE ||
             state.phase == CombatPhase.COMBAT_DECLARE_BLOCK_PHASE
         val usedFastInCombat = isSpellLike &&
-            card.template.spellSpeed == SpellSpeed.FAST &&
+            resolvedSpeed == SpellSpeed.FAST &&
             isInCombat
 
         var s = state.copy(
@@ -271,6 +272,43 @@ internal object SpellResolver {
                         s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
                     }
                 }
+                when (card.template.id) {
+                    "card_crusty_codger" -> if (playedUnitId != null) {
+                        logs.add("Bọ Cạp Quyền Anh (Xuất Trận): Tự gây 2 sát thương lên bản thân!")
+                        s = CombatResolutionEngine.damageUnit(
+                            s, playedUnitId, isEnemy = false, damage = 2,
+                            isSpell = false, fromAllyEffect = true, logs = logs, rng = activeRng
+                        )
+                    }
+                    "card_boxtopus" -> if (playedUnitId != null) {
+                        logs.add("Bạch Tuộc Đấm Bốc (Xuất Trận): Tự gây 3 sát thương lên bản thân!")
+                        s = CombatResolutionEngine.damageUnit(
+                            s, playedUnitId, isEnemy = false, damage = 3,
+                            isSpell = false, fromAllyEffect = true, logs = logs, rng = activeRng
+                        )
+                    }
+                    "card_razorscale_hunter" -> {
+                        val enemyTarget = targetUnitId?.let { id ->
+                            s.enemyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK }
+                        } ?: s.enemyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.effectivePower }
+                        if (enemyTarget != null) {
+                            s = s.copy(enemyBoard = s.enemyBoard.map { e ->
+                                if (e.instanceId == enemyTarget.instanceId) e.copy(keywords = e.keywords + Keyword.AGITATED) else e
+                            })
+                            logs.add("Thợ Săn Vảy Sắt ban Kích Động cho ${enemyTarget.template.name}!")
+                        }
+                    }
+                    "card_citrus_courier" -> if (s.playerPlunderActive) {
+                        s.playerBoard.filter { it.template.type != CardType.LANDMARK }.map { it.instanceId }.forEach { allyId ->
+                            s = healAllyUnit(s, allyId, 3, logs)
+                        }
+                        val beforeHp = s.playerNexusHp
+                        val nextHp = minOf(s.playerMaxHp, beforeHp + 3)
+                        s = s.copy(playerNexusHp = nextHp)
+                        logs.add("Người Giao Cam (Cướp Bóc): Hồi 3 Máu cho đồng minh & Nhà Chính, sau đó Tập Hợp!")
+                        s = RoundEngine.grantPlayerAttackToken(s, logs, card.template.name)
+                    }
+                }
                 val (postPowerState, triggeredTimelineTransform) = PowerResolver.onPostUnitPlayPowerEffects(
                     state = s,
                     card = card,
@@ -364,7 +402,7 @@ internal object SpellResolver {
                 val shareTargetId = PowerResolver.resolveSingleTargetSpellShareId(s, card, targetUnitId)
                 val spellCastCount = if (payWithHealth) 2 else 1
 
-                if (card.template.spellSpeed == SpellSpeed.BURST || card.template.spellSpeed == SpellSpeed.FOCUS) {
+                if (resolvedSpeed == SpellSpeed.BURST || resolvedSpeed == SpellSpeed.FOCUS) {
                     repeat(spellCastCount) {
                         s = resolveSingleSpellEffect(
                             state = s,
@@ -395,11 +433,18 @@ internal object SpellResolver {
                     }
                 } else {
                     val fatedTargetId = when (card.template.effectType) {
-                        CardEffectType.SINGLE_COMBAT_STRIKE -> targetUnitId?.split("|")?.firstOrNull()
+                        CardEffectType.SINGLE_COMBAT_STRIKE,
+                        CardEffectType.ACQUIRED_TASTE_CAPTURE,
+                        CardEffectType.BAYOU_BRUNCH_CAPTURE -> targetUnitId?.split("|")?.firstOrNull()
                         else -> targetUnitId
                     }
                     if (fatedTargetId != null) {
                         s = triggerFatedOnTarget(s, fatedTargetId, sourceIsPlayer = true, logs = logs)
+                    }
+                    val stackCard = if (resolvedSpeed != card.template.spellSpeed) {
+                        card.template.copy(spellSpeed = resolvedSpeed)
+                    } else {
+                        card.template
                     }
                     val entries = mutableListOf<SpellStackEntry>()
                     repeat(spellCastCount) {
@@ -407,7 +452,7 @@ internal object SpellResolver {
                             SpellStackEntry(
                                 id = "st_${CombatEngine.generateId()}",
                                 sourceIsPlayer = true,
-                                card = card.template,
+                                card = stackCard,
                                 targetUnitId = targetUnitId,
                                 damageBonus = 0
                             )
@@ -417,7 +462,7 @@ internal object SpellResolver {
                                 SpellStackEntry(
                                     id = "st_${CombatEngine.generateId()}",
                                     sourceIsPlayer = true,
-                                    card = card.template,
+                                    card = stackCard,
                                     targetUnitId = shareTargetId,
                                     damageBonus = 0
                                 )
@@ -430,7 +475,7 @@ internal object SpellResolver {
                         nextPhase = CombatPhase.SPELL_STACK_PHASE
                     }
                     nextPriority = PriorityHolder.ENEMY
-                    logs.add("Đặt ${card.template.name} (${card.template.spellSpeed.displayName}) lên hàng chờ phép.")
+                    logs.add("Đặt ${card.template.name} (${resolvedSpeed.displayName}) lên hàng chờ phép.")
                 }
             }
         }

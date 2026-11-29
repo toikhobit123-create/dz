@@ -485,6 +485,7 @@ fun ArenaBoardNexusOverlay(
     onEnemyNexusBoundsChanged: (Rect) -> Unit,
     onEnemyNexusClick: () -> Unit,
     onPlayerNexusClick: () -> Unit,
+    onPlayerNexusBoundsChanged: ((Rect) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -544,7 +545,7 @@ fun ArenaBoardNexusOverlay(
             nexusImgWidth = 112f,
             nexusImgHeight = 60f,
             hpTestTag = "player_nexus_hp",
-            onBoundsChanged = null,
+            onBoundsChanged = onPlayerNexusBoundsChanged,
             onClick = onPlayerNexusClick
         )
     }

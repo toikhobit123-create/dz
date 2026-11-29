@@ -449,6 +449,13 @@ internal fun summonPlayerUnit(
                 logs.add("${tmpl.name}: Rút 1 bài quân khác nhóm bài phụ (${drawnCard.template.name})!")
             }
         }
+        "card_tahm_kench" -> {
+            if (s.playerHand.size < 10) {
+                val taste = RoundEngine.createHandInstance(CardCatalog.getCard("card_acquired_taste"), isFleeting = true, isCreated = true)
+                s = s.copy(playerHand = s.playerHand + taste)
+                logs.add("Tahm Kench (Triệu Hồi): Tạo 1 lá Khẩu Vị Lạ Kỳ Phù Du trên tay!")
+            }
+        }
     }
 
     s = grantFleetfeatherChallengerOnSummon(s, newlySummonedId = unit.instanceId, forPlayer = true)

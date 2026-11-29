@@ -350,6 +350,7 @@ fun CombatScreen(
     val enemyUnitBounds = remember { mutableStateMapOf<String, Rect>() }
     val playerUnitBounds = remember { mutableStateMapOf<String, Rect>() }
     var enemyNexusBounds by remember { mutableStateOf(Rect.Zero) }
+    var playerNexusBounds by remember { mutableStateOf(Rect.Zero) }
 
     val density = LocalDensity.current
     val boardDropPadPx = with(density) { 56.dp.toPx() }
@@ -374,6 +375,7 @@ fun CombatScreen(
         if (rootSize.width <= 0 || rootSize.height <= 0) return null
         val rect = when (rawId) {
             "ENEMY_NEXUS", "NEXUS" -> enemyNexusBounds.takeIf { it != Rect.Zero }
+            "PLAYER_NEXUS" -> playerNexusBounds.takeIf { it != Rect.Zero }
             else -> enemyUnitBounds[rawId] ?: playerUnitBounds[rawId]
         } ?: return null
         val localCenter = rect.center - rootOrigin
@@ -591,6 +593,7 @@ fun CombatScreen(
             }?.key
         }
         val hitEnemyNexus = pointer != null && enemyNexusBounds.inflate(targetHitPadPx).contains(pointer)
+        val hitPlayerNexus = pointer != null && playerNexusBounds.inflate(targetHitPadPx).contains(pointer)
 
         val spec = card.template.targeting
         val (validEnemyIds, validAllyIds) = CombatEngine.getValidSpellTargetIds(c, card.template)
@@ -607,7 +610,10 @@ fun CombatScreen(
             }
             spec.targetType == TargetType.UNIT_OR_NEXUS -> {
                 when {
-                    hitEnemyNexus -> dispatchTargetedCard(card, "ENEMY_NEXUS")
+                    hitEnemyNexus && (spec.targetSide == TargetSide.ENEMY || spec.targetSide == TargetSide.ANY) ->
+                        dispatchTargetedCard(card, "ENEMY_NEXUS")
+                    hitPlayerNexus && (spec.targetSide == TargetSide.ALLY || spec.targetSide == TargetSide.ANY) ->
+                        dispatchTargetedCard(card, "PLAYER_NEXUS")
                     validHitEnemyId != null -> dispatchTargetedCard(card, validHitEnemyId)
                     validHitAllyId != null -> dispatchTargetedCard(card, validHitAllyId)
                     else -> {
@@ -619,11 +625,26 @@ fun CombatScreen(
             spec.targetType == TargetType.UNIT_PAIR -> {
                 when {
                     validAllyIds.isEmpty() || validEnemyIds.isEmpty() -> {
-                        dragWarningText = if (card.template.effectType == CardEffectType.SACRIFICE_DAMAGE) {
-                            "Cần ít nhất 1 đồng minh và 1 kẻ địch!"
-                        } else {
-                            "Cần ít nhất 1 đồng minh và 1 kẻ địch để Đấu Tay Đôi!"
+                        dragWarningText = when (card.template.effectType) {
+                            CardEffectType.SACRIFICE_DAMAGE,
+                            CardEffectType.ACQUIRED_TASTE_CAPTURE -> "Cần ít nhất 1 đồng minh và 1 kẻ địch!"
+                            else -> "Cần ít nhất 1 đồng minh và 1 kẻ địch để Đấu Tay Đôi!"
                         }
+                    }
+                    validHitAllyId != null -> {
+                        pendingTargetCard = card
+                        pendingFirstUnitId = validHitAllyId
+                    }
+                    else -> {
+                        pendingTargetCard = card
+                        pendingFirstUnitId = null
+                    }
+                }
+            }
+            spec.targetType == TargetType.UNIT && spec.targetSide == TargetSide.ALLY && spec.targetCount >= 2 -> {
+                when {
+                    validAllyIds.size < 2 -> {
+                        dragWarningText = "Cần ít nhất 2 đồng minh trên bàn!"
                     }
                     validHitAllyId != null -> {
                         pendingTargetCard = card
@@ -1033,6 +1054,11 @@ fun CombatScreen(
                     activePendingCard == null || activePendingSpec == null -> emptySet()
                     activePendingSpec.targetType == TargetType.UNIT_PAIR ->
                         if (pendingFirstUnitId == null) activePendingValidTargets.second else emptySet()
+                    activePendingSpec.targetType == TargetType.UNIT &&
+                        activePendingSpec.targetSide == TargetSide.ALLY &&
+                        activePendingSpec.targetCount >= 2 &&
+                        pendingFirstUnitId != null ->
+                        activePendingValidTargets.second - pendingFirstUnitId!!
                     else -> activePendingValidTargets.second
                 }
             }
@@ -1122,12 +1148,28 @@ fun CombatScreen(
         val onPlayerUnitClick: (UnitOnBoard) -> Unit = { unit ->
             inspectedHandCard = null
             if (activePendingCard != null && highlightedTargetAllyIds.contains(unit.instanceId)) {
-                if (activePendingCard.template.targeting.targetType == TargetType.UNIT_PAIR) {
-                    pendingFirstUnitId = unit.instanceId
-                } else {
-                    dispatchTargetedCard(activePendingCard, unit.instanceId)
-                    pendingTargetCard = null
-                    pendingFirstUnitId = null
+                val spec = activePendingCard.template.targeting
+                when {
+                    spec.targetType == TargetType.UNIT_PAIR -> {
+                        pendingFirstUnitId = unit.instanceId
+                    }
+                    spec.targetType == TargetType.UNIT && spec.targetSide == TargetSide.ALLY && spec.targetCount >= 2 -> {
+                        val firstId = pendingFirstUnitId
+                        when {
+                            firstId == null -> pendingFirstUnitId = unit.instanceId
+                            firstId == unit.instanceId -> pendingFirstUnitId = null
+                            else -> {
+                                dispatchTargetedCard(activePendingCard, "$firstId|${unit.instanceId}")
+                                pendingTargetCard = null
+                                pendingFirstUnitId = null
+                            }
+                        }
+                    }
+                    else -> {
+                        dispatchTargetedCard(activePendingCard, unit.instanceId)
+                        pendingTargetCard = null
+                        pendingFirstUnitId = null
+                    }
                 }
             } else if (combat.priorityHolder == PriorityHolder.PLAYER) {
                 when (combat.phase) {
@@ -1315,9 +1357,14 @@ fun CombatScreen(
             playerMaxHp = combat.playerMaxHp,
             playerHitDelta = playerNexusDelta,
             onEnemyNexusBoundsChanged = { enemyNexusBounds = it },
+            onPlayerNexusBoundsChanged = { playerNexusBounds = it },
             onEnemyNexusClick = {
                 val pending = pendingTargetCard
-                if (pending != null && pending.template.targeting.targetType == TargetType.UNIT_OR_NEXUS) {
+                if (pending != null &&
+                    pending.template.targeting.targetType == TargetType.UNIT_OR_NEXUS &&
+                    (pending.template.targeting.targetSide == TargetSide.ENEMY ||
+                        pending.template.targeting.targetSide == TargetSide.ANY)
+                ) {
                     dispatchTargetedCard(pending, "ENEMY_NEXUS")
                     pendingTargetCard = null
                     pendingFirstUnitId = null
@@ -1325,7 +1372,20 @@ fun CombatScreen(
                     showPowerInfo = true
                 }
             },
-            onPlayerNexusClick = { showMatchInfoDialog = true },
+            onPlayerNexusClick = {
+                val pending = pendingTargetCard
+                if (pending != null &&
+                    pending.template.targeting.targetType == TargetType.UNIT_OR_NEXUS &&
+                    (pending.template.targeting.targetSide == TargetSide.ALLY ||
+                        pending.template.targeting.targetSide == TargetSide.ANY)
+                ) {
+                    dispatchTargetedCard(pending, "PLAYER_NEXUS")
+                    pendingTargetCard = null
+                    pendingFirstUnitId = null
+                } else {
+                    showMatchInfoDialog = true
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(21f)
@@ -1485,6 +1545,11 @@ fun CombatScreen(
                 pendingTargetCard = null
                 pendingFirstUnitId = null
             },
+            onTargetPlayerNexus = { card ->
+                dispatchTargetedCard(card, "PLAYER_NEXUS")
+                pendingTargetCard = null
+                pendingFirstUnitId = null
+            },
             onCancelPendingTarget = {
                 pendingTargetCard = null
                 pendingFirstUnitId = null
@@ -1518,6 +1583,7 @@ fun CombatScreen(
                 manaPreview = inspectPreview,
                 isFleeting = combat.effectiveIsFleeting(card),
                 isLeveledUp = card.template.isChampion && combat.leveledUpPlayerChampionIds.contains(card.template.id),
+                spellSpeedOverride = combat.effectiveSpellSpeed(card.template),
                 onPlay = {
                     triggerCardPlayOrTargeting(card, null)
                     inspectedHandCard = null

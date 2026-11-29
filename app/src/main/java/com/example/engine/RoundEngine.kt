@@ -156,7 +156,7 @@ internal object RoundEngine {
                 else -> 0
             }
         }
-        val startingMana = if (loadout.starLevel >= 6) {
+        val startingMana = if (loadout.starLevel >= 5) {
             3
         } else {
             (1 +
@@ -411,6 +411,16 @@ internal object RoundEngine {
                     }
                 }
             }
+            "champ_tahm_kench" -> {
+                if (isGameStart && s.starLevel >= 2) {
+                    val bonusTotal = s.championMilestoneManaBonus
+                    logs.add("Tahm Kench ${s.starLevel}★ kích hoạt +$bonusTotal Mana Thường khởi đầu mỗi lượt.")
+                }
+                if (s.starLevel >= 4) {
+                    s = s.copy(playerSpellMana = 3)
+                    logs.add("Phép Thuật (4★): Hồi đầy Năng Lượng Phép!")
+                }
+            }
         }
 
         if (s.championId != "champ_garen" && s.playerBoard.any { it.template.id == "card_garen" && it.isLeveledUp && !it.isSilenced }) {
@@ -422,6 +432,29 @@ internal object RoundEngine {
             val ignition = createHandInstance(CardCatalog.getCard("card_ignition"), isFleeting = true)
             s = s.copy(playerHand = s.playerHand + ignition)
             logs.add("Người Máy Đạn Đạo tạo Tia Lửa Chóng Tàn.")
+        }
+
+        if (!isGameStart && s.playerBoard.any { it.template.id == "card_tahm_kench" && !it.isSilenced } && s.playerHand.size < 10) {
+            val taste = createHandInstance(CardCatalog.getCard("card_acquired_taste"), isFleeting = true, isCreated = true)
+            s = s.copy(playerHand = s.playerHand + taste)
+            logs.add("Tahm Kench tạo 1 lá Khẩu Vị Lạ Kỳ Phù Du trên tay!")
+        }
+
+        if (!isGameStart) {
+            s.playerBoard.filter { it.template.id == "card_lounging_lizard" && !it.isSilenced }.forEach { lizard ->
+                logs.add("Thằn Lằn Lịch Lãm (Đầu Vòng): Tự gây 2 sát thương lên bản thân!")
+                s = CombatResolutionEngine.damageUnit(s, lizard.instanceId, isEnemy = false, damage = 2, isSpell = false, fromAllyEffect = true, logs = logs, rng = activeRng)
+                if (s.playerBoard.any { it.instanceId == lizard.instanceId }) {
+                    s = s.copy(playerMana = minOf(10, s.playerMana + 1))
+                    logs.add("Thằn Lằn Lịch Lãm còn sống: Nhận +1 Năng Lượng!")
+                }
+            }
+            s.enemyBoard.filter { it.template.id == "card_lounging_lizard" && !it.isSilenced }.forEach { lizard ->
+                s = CombatResolutionEngine.damageUnit(s, lizard.instanceId, isEnemy = true, damage = 2, isSpell = false, fromAllyEffect = true, logs = logs, rng = activeRng)
+                if (s.enemyBoard.any { it.instanceId == lizard.instanceId }) {
+                    s = s.copy(enemyMana = minOf(10, s.enemyMana + 1))
+                }
+            }
         }
 
         if (isGameStart) {
@@ -492,6 +525,7 @@ internal object RoundEngine {
                 "champ_garen" -> "card_single_combat"
                 "champ_anivia" -> "card_anivia_harsh_winds"
                 "champ_tryndamere" -> "card_tryndamere_battle_fury"
+                "champ_tahm_kench" -> "card_tahm_kench_bayou_brunch"
                 else -> "card_flash_freeze"
             }
             s = s.copy(playerHand = s.playerHand + createHandInstance(CardCatalog.getCard(spellId), isFleeting = true))

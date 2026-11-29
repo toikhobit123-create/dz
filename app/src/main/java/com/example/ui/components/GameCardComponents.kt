@@ -143,6 +143,7 @@ fun CardTile(
     highlighted: Boolean = false,
     isLeveledUp: Boolean = false,
     compact: Boolean = false,
+    spellSpeedOverride: SpellSpeed = template.spellSpeed,
     testTag: String? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -241,17 +242,17 @@ fun CardTile(
                             fontSize = 10.sp,
                             color = TextMuted
                         )
-                        if (template.spellSpeed != SpellSpeed.NONE) {
+                        if (spellSpeedOverride != SpellSpeed.NONE) {
                             Surface(
                                 modifier = Modifier
-                                    .testTag("spell_speed_badge_${template.spellSpeed.nameRef}")
-                                    .clickable { inspectedSpellSpeed = template.spellSpeed },
+                                    .testTag("spell_speed_badge_${spellSpeedOverride.nameRef}")
+                                    .clickable { inspectedSpellSpeed = spellSpeedOverride },
                                 shape = RoundedCornerShape(GameRadius.badge),
                                 color = SurfaceElevated,
                                 border = BorderStroke(1.dp, AccentIce.copy(alpha = 0.55f))
                             ) {
                                 Text(
-                                    text = template.spellSpeed.displayName,
+                                    text = spellSpeedOverride.displayName,
                                     fontFamily = PlusJakartaSansFamily,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -644,7 +645,18 @@ private val FULL_FRAME_CARD_IDS = setOf(
     "card_ruthless_boar",
     "card_mighty_poro",
     "card_avarosan_hearthguard",
-    "card_glacial_saurian"
+    "card_glacial_saurian",
+    "card_tahm_kench",
+    "card_acquired_taste",
+    "card_crusty_codger",
+    "card_health_potion",
+    "card_boxtopus",
+    "card_bayou_brunch",
+    "card_tahm_kench_bayou_brunch",
+    "card_wandering_water_spirit",
+    "card_lounging_lizard",
+    "card_razorscale_hunter",
+    "card_citrus_courier"
 )
 
 fun isFullFrameCardArt(cardId: String): Boolean = cardId in FULL_FRAME_CARD_IDS
@@ -665,6 +677,17 @@ fun cardPortraitRes(cardId: String): Int? = when (cardId) {
     "card_mighty_poro" -> R.drawable.img_mighty_poro
     "card_avarosan_hearthguard" -> R.drawable.img_avarosan_hearthguard
     "card_glacial_saurian" -> R.drawable.img_glacial_saurian
+    "card_tahm_kench" -> R.drawable.img_champ_tahm_kench
+    "card_acquired_taste" -> R.drawable.img_acquired_taste
+    "card_crusty_codger" -> R.drawable.img_crusty_codger
+    "card_health_potion" -> R.drawable.img_health_potion
+    "card_boxtopus" -> R.drawable.img_boxtopus
+    "card_bayou_brunch" -> R.drawable.img_bayou_brunch
+    "card_tahm_kench_bayou_brunch" -> R.drawable.img_tahm_kench_bayou_brunch
+    "card_wandering_water_spirit" -> R.drawable.img_wandering_water_spirit
+    "card_lounging_lizard" -> R.drawable.img_lounging_lizard
+    "card_razorscale_hunter" -> R.drawable.img_razorscale_hunter
+    "card_citrus_courier" -> R.drawable.img_citrus_courier
     "card_wild_mystics" -> R.drawable.img_wild_mystics
     "card_mortal_prophet" -> R.drawable.img_mortal_prophet
     "card_guardian_follower" -> R.drawable.img_guardian_follower
@@ -724,12 +747,11 @@ fun cardPortraitRes(cardId: String): Int? = when (cardId) {
 }
 
 @DrawableRes
-fun championPortraitRes(cardId: String, isLeveledUp: Boolean): Int? =
-    if (isLeveledUp && cardId == "card_anivia") {
-        R.drawable.img_wings_of_cryophoenix
-    } else {
-        cardPortraitRes(cardId)
-    }
+fun championPortraitRes(cardId: String, isLeveledUp: Boolean): Int? = when {
+    isLeveledUp && cardId == "card_anivia" -> R.drawable.img_wings_of_cryophoenix
+    isLeveledUp && cardId == "card_tahm_kench" -> R.drawable.img_tahm_kench_lv2
+    else -> cardPortraitRes(cardId)
+}
 
 @DrawableRes
 fun unitPortraitRes(unit: UnitOnBoard): Int? =

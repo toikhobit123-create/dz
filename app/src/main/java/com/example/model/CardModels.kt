@@ -124,7 +124,10 @@ enum class CardEffectType {
     SUMMON_SPIDERS,
     SUMMON_EPHEMERAL_COPY_1_1,
     SKITTERING_RECLUSE_SKILL,
-    VIEGO_DESPAIR
+    VIEGO_DESPAIR,
+    ACQUIRED_TASTE_CAPTURE,
+    BAYOU_BRUNCH_CAPTURE,
+    HEAL_ALLY_OR_NEXUS
 }
 
 /** 1. Loại mục tiêu người chơi có thể chỉ định */

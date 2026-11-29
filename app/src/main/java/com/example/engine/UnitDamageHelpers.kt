@@ -204,6 +204,14 @@ internal fun damageUnitWithResult(
             updatedMaxHp += 1
             logs.add("Bền Bỉ (4★): ${target.template.name} sống sót qua sát thương và nhận +1|+1!")
         }
+        if (!isEnemy && actualDmg > 0 && state.championId == "champ_tahm_kench" && state.starLevel >= 1) {
+            val starBuff = if (state.starLevel >= 3) 2 else 1
+            newPow += starBuff
+            finalHp += starBuff
+            updatedMaxHp += starBuff
+            val powerName = if (state.starLevel >= 3) "Dã Tâm Trừng Phạt II (3★)" else "Dã Tâm Trừng Phạt (1★)"
+            logs.add("$powerName: ${target.template.name} sống sót qua sát thương và nhận +$starBuff|+$starBuff!")
+        }
         var extraGrantedKws = target.keywords
         if (!isEnemy && actualDmg > 0 && target.template.isChampion) {
             val buckleCount = state.equippedRelics.count { it.id == "R0019" }

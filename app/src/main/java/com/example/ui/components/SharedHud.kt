@@ -109,6 +109,7 @@ fun regionAccentColor(region: Region): Color = when (region) {
     Region.TARGON -> AccentSpellMana
     Region.NOXUS -> SemanticDanger
     Region.SHURIMA -> AccentGold
+    Region.BILGEWATER -> Color(0xFFD97736)
     Region.RUNETERRA -> SemanticAttack
 }
 
@@ -119,6 +120,7 @@ fun championPortraitRes(championId: String): Int? = when (championId) {
     "champ_yasuo" -> R.drawable.img_champ_yasuo
     "champ_anivia" -> R.drawable.img_champ_anivia
     "champ_tryndamere" -> R.drawable.img_champ_tryndamere
+    "champ_tahm_kench" -> R.drawable.img_champ_tahm_kench
     else -> null
 }
 
@@ -144,10 +146,10 @@ fun ChampionAvatarBadge(
             Image(
                 painter = painterResource(id = res),
                 contentDescription = "Ảnh $name",
-                contentScale = if (championId == "champ_tryndamere") ContentScale.Fit else ContentScale.Crop,
+                contentScale = if (championId == "champ_tryndamere" || championId == "champ_tahm_kench") ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (championId == "champ_tryndamere") Modifier.padding(2.dp) else Modifier)
+                    .then(if (championId == "champ_tryndamere" || championId == "champ_tahm_kench") Modifier.padding(2.dp) else Modifier)
             )
         } else {
             Text(

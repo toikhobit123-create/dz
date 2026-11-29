@@ -30,7 +30,7 @@ internal fun canPlayCard(
     if (state.phase == CombatPhase.GAME_OVER || state.phase == CombatPhase.COMBAT_RESOLUTION_PHASE) return false
 
     val type = card.type
-    val speed = card.spellSpeed
+    val speed = if (isPlayer) state.effectiveSpellSpeed(card) else card.spellSpeed
 
     val clampedCost = maxOf(0, effectiveCost)
     val isSpellLike = type == CardType.SPELL || type == CardType.CURSE
@@ -60,6 +60,16 @@ internal fun canPlayCard(
     }
     if (card.effectType == CardEffectType.SACRIFICE_DAMAGE &&
         (board.none { it.template.type != CardType.LANDMARK } || oppBoard.none { it.template.type != CardType.LANDMARK })
+    ) {
+        return false
+    }
+    if (card.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
+        (board.none { it.template.type != CardType.LANDMARK } || oppBoard.none { it.template.type != CardType.LANDMARK })
+    ) {
+        return false
+    }
+    if (card.effectType == CardEffectType.BAYOU_BRUNCH_CAPTURE &&
+        board.count { it.template.type != CardType.LANDMARK } < 2
     ) {
         return false
     }

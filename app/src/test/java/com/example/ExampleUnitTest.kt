@@ -1157,8 +1157,8 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `champion roster contains anivia and tryndamere stale db loadouts are cleaned and deck cards have unique art`() = runTest {
-        assertEquals(listOf("champ_anivia", "champ_tryndamere"), CardCatalog.champions.map { it.id })
+    fun `champion roster contains anivia tryndamere and tahm kench stale db loadouts are cleaned and deck cards have unique art`() = runTest {
+        assertEquals(listOf("champ_anivia", "champ_tryndamere", "champ_tahm_kench"), CardCatalog.champions.map { it.id })
 
         val dao = FakeGameDao()
         val repo = GameRepository(dao, testDispatcher)
@@ -1186,7 +1186,7 @@ class ExampleUnitTest {
         val vm = GameViewModel(repo)
         advanceUntilIdle()
 
-        assertEquals(setOf("champ_anivia", "champ_tryndamere"), vm.uiState.value.championLoadouts.keys)
+        assertEquals(setOf("champ_anivia", "champ_tryndamere", "champ_tahm_kench"), vm.uiState.value.championLoadouts.keys)
         assertNotNull(dao.getChampionLoadout("champ_jinx"))
         assertNotNull(dao.getChampionLoadout("champ_yasuo"))
         assertEquals("champ_anivia", vm.uiState.value.selectedChampionId)
@@ -1211,6 +1211,16 @@ class ExampleUnitTest {
         }
         assertEquals(9, tryndArtResources.size)
         assertEquals(9, tryndArtResources.toSet().size)
+
+        // All 9 cards in Tahm Kench's starter deck + Acquired Taste token have distinct non-null illustrations
+        val tahmCardIds = CardCatalog.getChampion("champ_tahm_kench").baseDeck.map { it.cardId } + "card_acquired_taste"
+        val tahmArtResources = tahmCardIds.map { cardId ->
+            val res = cardPortraitRes(cardId)
+            assertNotNull("Expected illustration for $cardId", res)
+            res!!
+        }
+        assertEquals(10, tahmArtResources.size)
+        assertEquals(10, tahmArtResources.toSet().size)
     }
 
     @Test

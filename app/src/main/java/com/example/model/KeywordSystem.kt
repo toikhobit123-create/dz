@@ -26,6 +26,7 @@ enum class Region(
     TARGON("Targon", "Targon"),
     NOXUS("Noxus", "Noxus"),
     SHURIMA("Shurima", "Shurima"),
+    BILGEWATER("Bilgewater", "Bilgewater"),
     RUNETERRA("Runeterra", "Runeterra");
 
     val displayName: String

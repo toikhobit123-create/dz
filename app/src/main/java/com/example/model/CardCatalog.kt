@@ -1360,11 +1360,118 @@ object CardCatalog {
             description = "Tập Trung. Chọn 1 lá bất kỳ trên tay để Thổi Bay (tráo vào bộ bài), sau đó rút ngẫu nhiên 1 bài quân trong bộ bài triệu hồi lên sân (không rút phép).",
             effectType = CardEffectType.CALL_TO_ARMS_EFFECT, effectValue = 1,
             isCollectibleReward = false, rarity = Rarity.EPIC
+        ),
+        // --- BỘ BÀI KHỞI ĐẦU TAHM KENCH ---
+        CardTemplate(
+            id = "card_tahm_kench", name = "Tahm Kench", region = Region.BILGEWATER, type = CardType.CHAMPION,
+            cost = 4, basePower = 2, baseHealth = 6, keywords = emptySet(),
+            isChampion = true,
+            levelUpRequirementText = "Ta đã Bắt Giữ 3+ bài quân. Khi thăng cấp, ta sẽ Hủy Diệt mọi kẻ địch đang bị Bắt Giữ và thả tất cả đồng minh.",
+            description = "Khi ta được triệu hồi hoặc Bắt Đầu Vòng Đấu: Tạo trên tay 1 lá Khẩu Vị Lạ Kỳ.",
+            levelUpPowerBonus = 1, levelUpHealthBonus = 1, rarity = Rarity.LEGENDARY
+        ),
+        CardTemplate(
+            id = "card_acquired_taste", name = "Khẩu Vị Lạ Kỳ", region = Region.BILGEWATER, type = CardType.SPELL,
+            cost = 2, spellSpeed = SpellSpeed.SLOW,
+            keywords = setOf(Keyword.FLEETING),
+            description = "Phù Du. Chọn 1 đồng minh và 1 kẻ địch: Kẻ địch đó Ra Đòn lên đồng minh, sau đó đồng minh Bắt Giữ kẻ địch đó.",
+            effectType = CardEffectType.ACQUIRED_TASTE_CAPTURE,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.UNIT_PAIR,
+                targetSide = TargetSide.ALLY_AND_ENEMY,
+                targetCount = 2,
+                scope = EffectScope.MULTI_TARGET
+            ),
+            isCollectibleReward = false, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_crusty_codger", name = "Bọ Cạp Quyền Anh", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 1, basePower = 2, baseHealth = 4, keywords = setOf(Keyword.QUICK_ATTACK, Keyword.SUPPORT),
+            supportPowerBonus = 1, supportHealthBonus = 1,
+            description = "Tấn Công Nhanh, Hỗ Trợ: Ban +1|+1 cho đồng minh được hỗ trợ trong vòng này. Xuất Trận: Gây 2 sát thương lên ta.",
+            rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_health_potion", name = "Bình Máu", region = Region.IONIA, type = CardType.SPELL,
+            cost = 1, spellSpeed = SpellSpeed.BURST,
+            description = "Siêu Tốc. Hồi 3 máu cho 1 đồng minh hoặc Nhà Chính, và ban vĩnh viễn +2|+2 cho đồng minh có Sức Mạnh cao nhất.",
+            effectType = CardEffectType.HEAL_ALLY_OR_NEXUS, effectValue = 3,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.UNIT_OR_NEXUS,
+                targetSide = TargetSide.ALLY,
+                targetCount = 1,
+                scope = EffectScope.SINGLE_TARGET
+            ),
+            rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_boxtopus", name = "Bạch Tuộc Đấm Bốc", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 2, basePower = 3, baseHealth = 4, keywords = setOf(Keyword.CHALLENGER, Keyword.SPELLSHIELD),
+            description = "Thách Đấu, Khiên Phép. Xuất Trận: Gây 3 sát thương lên ta.",
+            rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_bayou_brunch", name = "Miệng Rộng", region = Region.BILGEWATER, type = CardType.SPELL,
+            cost = 2, spellSpeed = SpellSpeed.SLOW,
+            description = "Chậm. 1 đồng minh Bắt Giữ 1 đồng minh khác và nhận chỉ số của đồng minh bị Bắt Giữ.",
+            effectType = CardEffectType.BAYOU_BRUNCH_CAPTURE,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.UNIT,
+                targetSide = TargetSide.ALLY,
+                targetCount = 2,
+                scope = EffectScope.MULTI_TARGET
+            ),
+            isCollectibleReward = true, rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_tahm_kench_bayou_brunch", name = "Miệng Rộng Của Tahm Kench", region = Region.BILGEWATER, type = CardType.SPELL,
+            cost = 2, spellSpeed = SpellSpeed.SLOW,
+            description = "Chậm. 1 đồng minh Bắt Giữ 1 đồng minh khác và nhận chỉ số của đồng minh bị bắt giữ. Tạo 1 lá Tahm Kench trong bộ bài.",
+            effectType = CardEffectType.BAYOU_BRUNCH_CAPTURE,
+            targeting = CardTargetingSpec(
+                targetType = TargetType.UNIT,
+                targetSide = TargetSide.ALLY,
+                targetCount = 2,
+                scope = EffectScope.MULTI_TARGET
+            ),
+            isCollectibleReward = false, rarity = Rarity.LEGENDARY
+        ),
+        CardTemplate(
+            id = "card_wandering_water_spirit", name = "Thủy Linh Lãng Du", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 3, basePower = 5, baseHealth = 4, keywords = setOf(Keyword.ATTUNE),
+            description = "Hòa Hợp.",
+            rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_lounging_lizard", name = "Thằn Lằn Lịch Lãm", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 3, basePower = 3, baseHealth = 5, keywords = setOf(Keyword.ELUSIVE),
+            description = "Huyền Ảo. Bắt Đầu Vòng Đấu: Gây 2 sát thương lên ta; nếu ta còn sống, nhận +1 Năng Lượng.",
+            rarity = Rarity.COMMON
+        ),
+        CardTemplate(
+            id = "card_razorscale_hunter", name = "Thợ Săn Vảy Sắt", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 5, basePower = 6, baseHealth = 6, keywords = setOf(Keyword.SCOUT, Keyword.REGENERATION),
+            description = "Trinh Sát, Hồi Phục. Xuất Trận: Ban Kích Động cho 1 kẻ địch.",
+            targeting = CardTargetingSpec(
+                targetType = TargetType.UNIT,
+                targetSide = TargetSide.ENEMY,
+                targetCount = 1,
+                allowFewerTargets = true,
+                scope = EffectScope.SINGLE_TARGET
+            ),
+            rarity = Rarity.RARE
+        ),
+        CardTemplate(
+            id = "card_citrus_courier", name = "Người Giao Cam", region = Region.BILGEWATER, type = CardType.UNIT,
+            cost = 4, basePower = 6, baseHealth = 5, keywords = emptySet(),
+            description = "Cướp Bóc: Hồi 3 máu cho đồng minh và Nhà Chính, sau đó Tập Hợp.",
+            rarity = Rarity.RARE
         )
     ).associateBy { it.id }
 
     fun championSpellIdFor(championCardId: String): String? = when (championCardId) {
         "card_tryndamere" -> "card_tryndamere_battle_fury"
+        "card_tahm_kench" -> "card_tahm_kench_bayou_brunch"
         "card_anivia" -> "card_anivia_harsh_winds"
         "card_jinx" -> "card_get_excited"
         "card_lux" -> "card_prismatic_barrier"
@@ -1481,6 +1588,39 @@ object CardCatalog {
                 ConstellationMinorNode("trynd_reroll", "Nhãn Quang Chiến Trường", "+1 Lượt Đổi Lại", 15, gemstoneCost = 5, bonusRerolls = 1),
                 ConstellationMinorNode("trynd_gold", "Chiến Lợi Phẩm Freljord", "+50 Vàng Khởi Điểm", 15, gemstoneCost = 10, bonusStartingGold = 50)
             )
+        ),
+        ChampionTemplate(
+            id = "champ_tahm_kench",
+            name = "Tahm Kench",
+            title = "Thủy Quái Đại Vương",
+            region = Region.BILGEWATER,
+            cardId = "card_tahm_kench",
+            archetypeSummary = "Bắt Giữ & Chịu Đòn • Tự Gây Sát Thương, Hồi Máu & Nuốt Chửng Địch",
+            unlockFragmentCost = 30,
+            baseDeck = listOf(
+                DeckCardEntry("card_tahm_kench", 2),
+                DeckCardEntry("card_crusty_codger", 2),
+                DeckCardEntry("card_health_potion", 2),
+                DeckCardEntry("card_boxtopus", 2),
+                DeckCardEntry("card_bayou_brunch", 2),
+                DeckCardEntry("card_wandering_water_spirit", 2),
+                DeckCardEntry("card_lounging_lizard", 2),
+                DeckCardEntry("card_razorscale_hunter", 2),
+                DeckCardEntry("card_citrus_courier", 2)
+            ),
+            starPowers = listOf(
+                StarPowerSpec(1, "Dã Tâm Trừng Phạt", "Khi 1 đồng minh nhận sát thương và sống sót, ban vĩnh viễn +1|+1 cho đồng minh đó.", 10),
+                StarPowerSpec(2, "Giao Kèo Dài Hạn", "+1 Năng Lượng Khởi Đầu. Khi người chơi Bắt Giữ 1 bài quân, tạo trên tay 1 bản sao của lá bài đó và giảm 1 tiêu hao cho bản sao đó.", 20, starCrystalCost = 2),
+                StarPowerSpec(3, "Dã Tâm Trừng Phạt II", "Khi 1 đồng minh nhận sát thương và sống sót, ban vĩnh viễn +2|+2 cho đồng minh đó.", 40, starCrystalCost = 5),
+                StarPowerSpec(4, "Phép Thuật", "Bắt Đầu Vòng Đấu: Hồi đầy Năng Lượng Phép của người chơi.", 60, starCrystalCost = 10),
+                StarPowerSpec(5, "Chòm Năng Lượng", "+1 Năng Lượng Khởi Đầu (cộng dồn với 2★ thành +2 Năng Lượng Khởi Đầu).", 80, starCrystalCost = 40),
+                StarPowerSpec(6, "Yến Tiệc Vua Sông", "Nâng cấp bài phép: Tất cả lá Khẩu Vị Lạ Kỳ đổi tốc độ từ Chậm thành Nhanh. Khi Tahm Kench (Level 2) Bắt Giữ 1 kẻ địch, nhận vĩnh viễn các Từ Khóa có lợi và nhận tạm thời trong vòng đấu toàn bộ Công|Máu hiện tại của kẻ địch đó.", 100, novaCrystalCost = 1)
+            ),
+            constellationNodes = listOf(
+                ConstellationMinorNode("tahm_hp", "Da Thịt Thủy Quái", "+5 Máu Tối Đa Nhà Chính", 10, gemstoneCost = 5, bonusMaxHp = 5),
+                ConstellationMinorNode("tahm_reroll", "Mưu Lược Bilgewater", "+1 Lượt Đổi Lại", 15, gemstoneCost = 5, bonusRerolls = 1),
+                ConstellationMinorNode("tahm_gold", "Kho Báu Đáy Sông", "+50 Vàng Khởi Điểm", 15, gemstoneCost = 10, bonusStartingGold = 50)
+            )
         )
     )
 
@@ -1534,6 +1674,11 @@ object CardCatalog {
             "reinf_tryndamere", "card_tryndamere", "Tryndamere — Bá Vương Man Di",
             "Tăng Chỉ Số Bộ Bài, Poro & Thăng Cấp Bất Tử",
             listOf("card_tryndamere", "card_avarosan_hearthguard", "card_elixir_of_iron")
+        ),
+        ReinforcementPackage(
+            "reinf_tahm_kench", "card_tahm_kench", "Tahm Kench — Thủy Quái Đại Vương",
+            "Bắt Giữ Địch, Chịu Đòn Tăng Chỉ Số & Hồi Máu",
+            listOf("card_tahm_kench", "card_boxtopus", "card_bayou_brunch")
         )
     )
 }

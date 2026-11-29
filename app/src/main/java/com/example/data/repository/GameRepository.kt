@@ -89,15 +89,17 @@ class GameRepository(
 
         val defaultAniviaRelics = listOf("R0017", "R0082", "R0013")
         val defaultTryndamereRelics = listOf("R0131", "R0082", "R0017")
+        val defaultTahmKenchRelics = listOf("R0019", "R0020", "R0006")
         for (champ in CardCatalog.champions) {
             val existing = dao.getChampionLoadout(champ.id)
             if (existing == null) {
                 val initialRelics = when (champ.id) {
                     "champ_anivia" -> defaultAniviaRelics
                     "champ_tryndamere" -> defaultTryndamereRelics
+                    "champ_tahm_kench" -> defaultTahmKenchRelics
                     else -> listOf(null, null, null)
                 }
-                val isFeaturedChamp = champ.id == "champ_anivia" || champ.id == "champ_tryndamere"
+                val isFeaturedChamp = champ.id == "champ_anivia" || champ.id == "champ_tryndamere" || champ.id == "champ_tahm_kench"
                 val loadout = ChampionLoadout(
                     championId = champ.id,
                     isUnlocked = true,
@@ -123,6 +125,10 @@ class GameRepository(
                         domainLoadout.equippedRelics.all { it != null && it !in validRelicSet }
                     ) {
                         defaultTryndamereRelics
+                    } else if (champ.id == "champ_tahm_kench" &&
+                        domainLoadout.equippedRelics.all { it != null && it !in validRelicSet }
+                    ) {
+                        defaultTahmKenchRelics
                     } else {
                         domainLoadout.equippedRelics.map { id -> if (id != null && id in validRelicSet) id else null }
                     }

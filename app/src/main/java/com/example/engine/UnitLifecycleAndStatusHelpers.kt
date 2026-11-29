@@ -367,10 +367,61 @@ internal fun captureUnit(
         equippedGearName = null,
         capturedUnits = emptyList()
     )
+    val trigger6StarTahm = captorIsPlayer &&
+        s.championId == "champ_tahm_kench" &&
+        s.starLevel >= 6 &&
+        targetIsEnemy &&
+        captor.template.id == "card_tahm_kench" &&
+        captor.isLeveledUp &&
+        !captor.isSilenced
+
+    val positiveKws = if (trigger6StarTahm) {
+        buildSet {
+            addAll(storedCopy.keywords.filter { it.isSharablePositive })
+            if (storedCopy.hasBarrier) add(Keyword.BARRIER)
+            if (storedCopy.hasSpellShield) add(Keyword.SPELLSHIELD)
+            if (storedCopy.hasDeathless) add(Keyword.DEATHLESS)
+        }
+    } else emptySet()
+    val tempPow = if (trigger6StarTahm) maxOf(0, storedCopy.effectivePower) else 0
+    val tempHp = if (trigger6StarTahm) maxOf(0, storedCopy.health) else 0
+    val grantedImpact = if (trigger6StarTahm && positiveKws.contains(Keyword.IMPACT)) {
+        maxOf(1, storedCopy.impactStacks)
+    } else 0
+    val grantedSpirit = if (trigger6StarTahm && positiveKws.contains(Keyword.SPIRIT)) {
+        maxOf(1, storedCopy.spiritStacks)
+    } else 0
+
     val updatedCaptorBoard = (if (captorIsPlayer) s.playerBoard else s.enemyBoard).map {
-        if (it.instanceId == captorId) it.copy(capturedUnits = it.capturedUnits + storedCopy) else it
+        if (it.instanceId == captorId) {
+            it.copy(
+                power = it.power + tempPow,
+                health = it.health + tempHp,
+                maxHealth = it.maxHealth + tempHp,
+                keywords = it.keywords + positiveKws,
+                impactStacks = it.impactStacks + grantedImpact,
+                spiritStacks = it.spiritStacks + grantedSpirit,
+                hasBarrier = it.hasBarrier || positiveKws.contains(Keyword.BARRIER),
+                hasSpellShield = it.hasSpellShield || positiveKws.contains(Keyword.SPELLSHIELD),
+                hasDeathless = it.hasDeathless || positiveKws.contains(Keyword.DEATHLESS),
+                levelProgress = it.levelProgress + 1,
+                capturedUnits = it.capturedUnits + storedCopy
+            )
+        } else it
     }
-    s = if (captorIsPlayer) s.copy(playerBoard = updatedCaptorBoard) else s.copy(enemyBoard = updatedCaptorBoard)
+    s = if (captorIsPlayer) {
+        s.copy(
+            playerBoard = updatedCaptorBoard,
+            roundTempPowerBuffs = if (tempPow > 0) {
+                s.roundTempPowerBuffs + (captorId to ((s.roundTempPowerBuffs[captorId] ?: 0) + tempPow))
+            } else s.roundTempPowerBuffs,
+            roundTempHealthBuffs = if (tempHp > 0) {
+                s.roundTempHealthBuffs + (captorId to ((s.roundTempHealthBuffs[captorId] ?: 0) + tempHp))
+            } else s.roundTempHealthBuffs
+        )
+    } else {
+        s.copy(enemyBoard = updatedCaptorBoard)
+    }
 
     val updatedTargetBoard = (if (targetIsEnemy) s.enemyBoard else s.playerBoard).filterNot { it.instanceId == targetId }
     s = if (targetIsEnemy) s.copy(enemyBoard = updatedTargetBoard) else s.copy(playerBoard = updatedTargetBoard)
@@ -379,6 +430,21 @@ internal fun captureUnit(
     }
     s = releaseCapturedUnits(s, target, logs)
     logs.add("${captor.template.name} đã Giam Cầm ${target.template.name}!")
+    if (trigger6StarTahm) {
+        if (positiveKws.isNotEmpty()) {
+            s = RoundEngine.refreshEvolveAndSeenKeywords(s, logs)
+        }
+        val kwText = if (positiveKws.isNotEmpty()) {
+            " và nhận vĩnh viễn từ khóa (${positiveKws.joinToString(", ") { it.displayName }})"
+        } else ""
+        logs.add("Yến Tiệc Vua Sông (6★): ${captor.template.name} nhận +$tempPow|+$tempHp trong vòng này$kwText!")
+    }
+    if (captorIsPlayer && s.championId == "champ_tahm_kench" && s.starLevel >= 2 && s.playerHand.size < 10) {
+        val baseCopy = RoundEngine.createHandInstance(storedCopy.template, isFleeting = false, isCreated = true)
+        val discountedCopy = baseCopy.copy(effectiveCost = maxOf(0, baseCopy.effectiveCost - 1))
+        s = s.copy(playerHand = s.playerHand + discountedCopy)
+        logs.add("Giao Kèo Dài Hạn (2★): Tạo trên tay 1 bản sao ${storedCopy.template.name} giảm 1 tiêu hao!")
+    }
     s = RoundEngine.syncChampionSpellsInHand(s)
     return cleanCombatUnitReferences(s, targetId)
 }
@@ -776,4 +842,62 @@ internal fun recordUnitDeathSideEffects(
         }
     }
     return CombatEngine.advanceRngStep(s, rng)
+}
+
+internal fun healAllyUnit(
+    state: CombatState,
+    unitId: String,
+    amount: Int,
+    logs: MutableList<String>
+): CombatState {
+    if (amount <= 0) return state
+    val target = state.playerBoard.find { it.instanceId == unitId && it.template.type != CardType.LANDMARK }
+        ?: return state
+    val newHp = minOf(target.maxHealth, target.health + amount)
+    val healed = maxOf(0, newHp - target.health)
+    if (healed <= 0) return state
+
+    val s = state.copy(
+        playerBoard = state.playerBoard.map { u ->
+            if (u.instanceId == unitId) u.copy(health = newHp) else u
+        }
+    )
+    logs.add("Hồi $healed Máu cho ${target.template.name}.")
+    return s
+}
+
+internal fun resolveTahmKenchObliterateAndRelease(
+    state: CombatState,
+    unitId: String,
+    releaseAllies: Boolean,
+    logs: MutableList<String>
+): CombatState {
+    val tahm = state.playerBoard.find { it.instanceId == unitId } ?: return state
+    if (tahm.capturedUnits.isEmpty()) return state
+    val (allies, enemies) = tahm.capturedUnits.partition { it.ownerIsPlayer }
+    if (enemies.isEmpty() && (!releaseAllies || allies.isEmpty())) return state
+
+    var s = state
+    val remaining = if (releaseAllies) emptyList() else allies
+    s = s.copy(playerBoard = s.playerBoard.map { u ->
+        if (u.instanceId == unitId) u.copy(capturedUnits = remaining) else u
+    })
+    if (enemies.isNotEmpty()) {
+        logs.add("Tahm Kench Hủy Diệt ${enemies.size} kẻ địch đang bị Bắt Giữ!")
+    }
+    if (releaseAllies && allies.isNotEmpty()) {
+        for (cap in allies) {
+            if (s.playerBoard.size < 6) {
+                val restored = cap.copy(
+                    isStunned = false,
+                    isFrostbitten = false,
+                    frostbiteReduction = null,
+                    hasBarrier = cap.keywords.contains(Keyword.BARRIER)
+                )
+                s = s.copy(playerBoard = s.playerBoard + restored)
+                logs.add("Tahm Kench thả ${restored.template.name} trở lại Hàng Chờ!")
+            }
+        }
+    }
+    return s
 }

@@ -146,6 +146,7 @@ internal object ChampionLevelUpEngine {
                     "card_tryndamere" -> false
                     "card_fiora" -> u.killCount >= 2
                     "card_viego" -> u.levelProgress >= 20
+                    "card_tahm_kench" -> u.levelProgress >= 3
                     "card_renekton" -> u.levelProgress >= 2
                     "card_azir" -> s.round >= 4
                     "card_nasus" -> s.playerSlainCount >= 10
@@ -189,6 +190,11 @@ internal object ChampionLevelUpEngine {
                     }
                     logs.add("Lux Thăng Cấp tạo Cầu Vồng Tối Thượng 0 tiêu hao!")
                 }
+                "card_tahm_kench" -> {
+                    s.playerBoard.filter { it.template.id == "card_tahm_kench" && !it.isSilenced }.forEach { tahm ->
+                        s = resolveTahmKenchObliterateAndRelease(s, tahm.instanceId, releaseAllies = true, logs = logs)
+                    }
+                }
             }
         }
         return s
@@ -219,6 +225,9 @@ internal object ChampionLevelUpEngine {
             if (u.instanceId == unitInstanceId) upgradeChampionUnitToLv2(u) else u
         })
         s = registerLeveledUpChampionsAndSyncBoard(s, listOf(target.template.id), isPlayer = true)
+        if (target.template.id == "card_tahm_kench") {
+            s = resolveTahmKenchObliterateAndRelease(s, target.instanceId, releaseAllies = true, logs = logs)
+        }
         logs.add("★ Ánh Hào Quang Tinh Tú thăng cấp ${target.template.name}!")
         s = applyPlayerLevelUpRelicsAndPowers(s, listOf(target.template.id), logs)
         s = RoundEngine.syncChampionSpellsInHand(s)

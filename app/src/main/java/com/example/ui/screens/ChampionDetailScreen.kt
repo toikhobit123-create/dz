@@ -183,7 +183,7 @@ fun ChampionDetailScreen(
             Image(
                 painter = painterResource(id = splashRes),
                 contentDescription = null,
-                contentScale = if (champion.id == "champ_tryndamere") ContentScale.Fit else ContentScale.Crop,
+                contentScale = if (champion.id == "champ_tryndamere" || champion.id == "champ_tahm_kench") ContentScale.Fit else ContentScale.Crop,
                 alpha = 0.24f,
                 modifier = Modifier.fillMaxSize()
             )

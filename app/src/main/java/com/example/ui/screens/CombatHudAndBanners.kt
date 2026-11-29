@@ -606,6 +606,7 @@ internal fun BoxScope.TargetingAndDragOverlays(
     statFontSize: TextUnit,
     onConfirmSingleTarget: (HandCardInstance, String) -> Unit,
     onTargetEnemyNexus: (HandCardInstance) -> Unit,
+    onTargetPlayerNexus: (HandCardInstance) -> Unit = {},
     onCancelPendingTarget: () -> Unit,
     onCancelChallenger: () -> Unit
 ) {
@@ -616,6 +617,10 @@ internal fun BoxScope.TargetingAndDragOverlays(
     val isPendingTwoTargetFrostbite = activePendingSpec != null &&
         activePendingSpec.targetType == TargetType.UNIT &&
         activePendingSpec.targetSide == TargetSide.ENEMY &&
+        activePendingSpec.targetCount >= 2
+    val isPendingTwoAllyTarget = activePendingSpec != null &&
+        activePendingSpec.targetType == TargetType.UNIT &&
+        activePendingSpec.targetSide == TargetSide.ALLY &&
         activePendingSpec.targetCount >= 2
     val pendingEnemyTargetCount = combat.enemyBoard.count { it.template.type != CardType.LANDMARK }
     val promptMessage = when {
@@ -630,6 +635,15 @@ internal fun BoxScope.TargetingAndDragOverlays(
             "Chọn KẺ ĐỊCH gây sát thương cho ${activePendingCard.template.name}"
         activePendingCard != null &&
             activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
+            activePendingCard.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
+            pendingFirstUnitId == null ->
+            "Chọn ĐỒNG MINH Bắt Giữ cho ${activePendingCard.template.name}"
+        activePendingCard != null &&
+            activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
+            activePendingCard.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE ->
+            "Chọn KẺ ĐỊCH bị Bắt Giữ cho ${activePendingCard.template.name}"
+        activePendingCard != null &&
+            activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
             pendingFirstUnitId == null ->
             "Chọn ĐỒNG MINH đánh cặp cho ${activePendingCard.template.name}"
         activePendingCard != null &&
@@ -637,6 +651,10 @@ internal fun BoxScope.TargetingAndDragOverlays(
             "Chọn KẺ ĐỊCH đối đầu cho ${activePendingCard.template.name}"
         activePendingCard != null && activePendingCard.template.requiresAllySacrificeOnPlay ->
             "Chọn 1 ĐỒNG MINH để hy sinh khi triệu hồi ${activePendingCard.template.name}"
+        isPendingTwoAllyTarget && pendingFirstUnitId == null ->
+            "Chọn ĐỒNG MINH 1 (đi Bắt Giữ) cho ${activePendingCard.template.name}"
+        isPendingTwoAllyTarget && pendingFirstUnitId != null ->
+            "Đã chọn 1/2 — Chọn ĐỒNG MINH 2 (bị Bắt Giữ) cho ${activePendingCard.template.name}"
         isPendingTwoTargetFrostbite && pendingFirstUnitId == null ->
             if (pendingEnemyTargetCount <= 1) {
                 "Chọn 1 KẺ ĐỊCH cho ${activePendingCard.template.name}"
@@ -645,6 +663,10 @@ internal fun BoxScope.TargetingAndDragOverlays(
             }
         isPendingTwoTargetFrostbite && pendingFirstUnitId != null ->
             "Đã chọn 1/2 — Chọn KẺ ĐỊCH thứ 2 cho ${activePendingCard.template.name}"
+        activePendingCard != null &&
+            activePendingSpec?.targetType == TargetType.UNIT_OR_NEXUS &&
+            activePendingSpec.targetSide == TargetSide.ALLY ->
+            "Chọn ĐỒNG MINH hoặc NHÀ CHÍNH BẠN cho ${activePendingCard.template.name}"
         activePendingCard != null && activePendingSpec?.targetType == TargetType.UNIT_OR_NEXUS ->
             "Chọn QUÂN ĐỊCH hoặc NHÀ CHÍNH ĐỊCH cho ${activePendingCard.template.name}"
         activePendingCard != null ->
@@ -701,18 +723,35 @@ internal fun BoxScope.TargetingAndDragOverlays(
                     }
                 }
                 if (activePendingSpec?.targetType == TargetType.UNIT_OR_NEXUS && activePendingCard != null) {
-                    Button(
-                        onClick = { onTargetEnemyNexus(activePendingCard) },
-                        modifier = Modifier
-                            .height(36.dp)
-                            .minimumInteractiveComponentSize()
-                            .testTag("target_enemy_nexus_button"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CrimsonNexus,
-                            contentColor = ParchmentWhite
-                        )
-                    ) {
-                        Text("Nhà Chính Địch", fontSize = (descFontSize.value * 0.9f).sp, fontWeight = FontWeight.Bold)
+                    if (activePendingSpec.targetSide == TargetSide.ALLY || activePendingSpec.targetSide == TargetSide.ANY) {
+                        Button(
+                            onClick = { onTargetPlayerNexus(activePendingCard) },
+                            modifier = Modifier
+                                .height(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("target_player_nexus_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF15655C),
+                                contentColor = ParchmentWhite
+                            )
+                        ) {
+                            Text("Nhà Chính Bạn", fontSize = (descFontSize.value * 0.9f).sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (activePendingSpec.targetSide == TargetSide.ENEMY || activePendingSpec.targetSide == TargetSide.ANY) {
+                        Button(
+                            onClick = { onTargetEnemyNexus(activePendingCard) },
+                            modifier = Modifier
+                                .height(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("target_enemy_nexus_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CrimsonNexus,
+                                contentColor = ParchmentWhite
+                            )
+                        ) {
+                            Text("Nhà Chính Địch", fontSize = (descFontSize.value * 0.9f).sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Button(

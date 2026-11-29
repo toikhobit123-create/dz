@@ -272,6 +272,13 @@ data class CombatState(
         return maxOf(0, cost)
     }
 
+    fun effectiveSpellSpeed(card: CardTemplate): SpellSpeed =
+        if (card.id == "card_acquired_taste" && championId == "champ_tahm_kench" && starLevel >= 6) {
+            SpellSpeed.FAST
+        } else {
+            card.spellSpeed
+        }
+
     fun previewManaPayment(card: HandCardInstance): ManaPaymentPreview {
         val cost = effectivePlayCost(card)
         val isSpellLike = card.template.type == CardType.SPELL || card.template.type == CardType.CURSE
@@ -316,6 +323,12 @@ data class CombatState(
             card.template.effectType == CardEffectType.SACRIFICE_DAMAGE &&
                 (playerBoard.none { it.template.type != CardType.LANDMARK } || enemyBoard.none { it.template.type != CardType.LANDMARK }) ->
                 "Cần ít nhất 1 đồng minh và 1 kẻ địch"
+            card.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
+                (playerBoard.none { it.template.type != CardType.LANDMARK } || enemyBoard.none { it.template.type != CardType.LANDMARK }) ->
+                "Cần ít nhất 1 đồng minh và 1 kẻ địch"
+            card.template.effectType == CardEffectType.BAYOU_BRUNCH_CAPTURE &&
+                playerBoard.count { it.template.type != CardType.LANDMARK } < 2 ->
+                "Cần ít nhất 2 đồng minh trên bàn"
             card.template.effectType == CardEffectType.POSSESS_UNIT &&
                 (enemyBoard.none { it.template.type != CardType.LANDMARK } || playerBoard.size >= 6) ->
                 if (playerBoard.size >= 6) "Hàng chờ đã đầy (6/6)" else "Không có kẻ địch để Chiếm Hữu"
@@ -325,11 +338,11 @@ data class CombatState(
                 playerBoard.none { it.template.type != CardType.LANDMARK } ->
                 "Cần có đồng minh trên bàn"
             card.template.type == CardType.EQUIPMENT && playerBoard.isEmpty() -> "Cần có đồng minh trên bàn"
-            card.template.spellSpeed == SpellSpeed.FAST && isInCombat && playerFastSpellUsedInCombat ->
+            effectiveSpellSpeed(card.template) == SpellSpeed.FAST && isInCombat && playerFastSpellUsedInCombat ->
                 "Mỗi đợt giao tranh chỉ dùng 1 Phép Nhanh"
-            card.template.spellSpeed == SpellSpeed.FOCUS && (isInCombat || spellStack.isNotEmpty()) ->
+            effectiveSpellSpeed(card.template) == SpellSpeed.FOCUS && (isInCombat || spellStack.isNotEmpty()) ->
                 "Phép Tập Trung chỉ dùng ngoài giao tranh"
-            card.template.spellSpeed == SpellSpeed.SLOW && (isInCombat || spellStack.isNotEmpty()) ->
+            effectiveSpellSpeed(card.template) == SpellSpeed.SLOW && (isInCombat || spellStack.isNotEmpty()) ->
                 "Phép Chậm chỉ dùng ngoài giao tranh"
             else -> "Không thể ra bài lúc này"
         }

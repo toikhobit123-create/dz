@@ -983,6 +983,200 @@ internal fun resolveSingleSpellEffect(
                 s = CombatResolutionEngine.removeUnit(s, target.instanceId, isEnemy = !sourceIsPlayer, logs = logs, rng = activeRng)
             }
         }
+        CardEffectType.ACQUIRED_TASTE_CAPTURE -> {
+            val parts = targetUnitId?.split("|")
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val enemyBoard = if (sourceIsPlayer) s.enemyBoard else s.playerBoard
+            val ally = when {
+                parts != null && parts.size == 2 -> allyBoard.find { it.instanceId == parts[0] && it.template.type != CardType.LANDMARK }
+                else -> allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.health }
+            }
+            val enemy = when {
+                parts != null && parts.size == 2 -> enemyBoard.find { it.instanceId == parts[1] && it.template.type != CardType.LANDMARK }
+                targetUnitId != null -> enemyBoard.find { it.instanceId == targetUnitId && it.template.type != CardType.LANDMARK }
+                else -> enemyBoard.filter { it.template.type != CardType.LANDMARK }.minByOrNull { it.effectivePower }
+            }
+            if (ally != null && enemy != null) {
+                if (enemy.hasSpellShield) {
+                    s = if (sourceIsPlayer) {
+                        s.copy(enemyBoard = s.enemyBoard.map {
+                            if (it.instanceId == enemy.instanceId) it.copy(hasSpellShield = false, keywords = it.keywords - Keyword.SPELLSHIELD) else it
+                        })
+                    } else {
+                        s.copy(playerBoard = s.playerBoard.map {
+                            if (it.instanceId == enemy.instanceId) it.copy(hasSpellShield = false, keywords = it.keywords - Keyword.SPELLSHIELD) else it
+                        })
+                    }
+                    logs.add("Khiên Phép của ${enemy.template.name} đã hóa giải ${card.name}!")
+                } else {
+                    s = performNonCombatStrike(
+                        state = s,
+                        strikerId = enemy.instanceId,
+                        strikerIsPlayer = !sourceIsPlayer,
+                        targetId = ally.instanceId,
+                        targetIsEnemy = !sourceIsPlayer,
+                        logs = logs,
+                        rng = activeRng
+                    )
+                    val allyStillAlive = (if (sourceIsPlayer) s.playerBoard else s.enemyBoard).any { it.instanceId == ally.instanceId }
+                    val enemyStillAlive = (if (sourceIsPlayer) s.enemyBoard else s.playerBoard).any { it.instanceId == enemy.instanceId }
+                    if (allyStillAlive && enemyStillAlive) {
+                        s = captureUnit(
+                            state = s,
+                            captorId = ally.instanceId,
+                            captorIsPlayer = sourceIsPlayer,
+                            targetId = enemy.instanceId,
+                            targetIsEnemy = sourceIsPlayer,
+                            isSpell = false,
+                            fromAllyEffect = false,
+                            logs = logs
+                        )
+                    } else {
+                        logs.add("${card.name}: Không thể Bắt Giữ vì đơn vị đã rời bàn đấu.")
+                    }
+                }
+            } else {
+                logs.add("${card.name} bị mất mục tiêu nên vô hiệu!")
+            }
+        }
+        CardEffectType.BAYOU_BRUNCH_CAPTURE -> {
+            val parts = targetUnitId?.split("|")
+            val allyBoard = if (sourceIsPlayer) s.playerBoard else s.enemyBoard
+            val captor = parts?.getOrNull(0)?.let { id ->
+                allyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK }
+            } ?: allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.health }
+            val victim = parts?.getOrNull(1)?.let { id ->
+                allyBoard.find { it.instanceId == id && it.instanceId != captor?.instanceId && it.template.type != CardType.LANDMARK }
+            } ?: allyBoard.filter { it.instanceId != captor?.instanceId && it.template.type != CardType.LANDMARK }.minByOrNull { it.health }
+            if (captor != null && victim != null) {
+                val spellPowGain = maxOf(0, victim.effectivePower)
+                val spellHpGain = maxOf(0, victim.health)
+                s = captureUnit(
+                    state = s,
+                    captorId = captor.instanceId,
+                    captorIsPlayer = sourceIsPlayer,
+                    targetId = victim.instanceId,
+                    targetIsEnemy = !sourceIsPlayer,
+                    isSpell = true,
+                    fromAllyEffect = true,
+                    logs = logs
+                )
+                val capturedSuccess = (if (sourceIsPlayer) s.playerBoard else s.enemyBoard).none { it.instanceId == victim.instanceId }
+                if (capturedSuccess) {
+                    s = if (sourceIsPlayer) {
+                        s.copy(playerBoard = s.playerBoard.map { u ->
+                            if (u.instanceId == captor.instanceId) {
+                                u.copy(
+                                    power = u.power + spellPowGain,
+                                    health = u.health + spellHpGain,
+                                    maxHealth = u.maxHealth + spellHpGain
+                                )
+                            } else u
+                        })
+                    } else {
+                        s.copy(enemyBoard = s.enemyBoard.map { u ->
+                            if (u.instanceId == captor.instanceId) {
+                                u.copy(
+                                    power = u.power + spellPowGain,
+                                    health = u.health + spellHpGain,
+                                    maxHealth = u.maxHealth + spellHpGain
+                                )
+                            } else u
+                        })
+                    }
+                    logs.add("${card.name}: ${captor.template.name} Bắt Giữ ${victim.template.name} và nhận +$spellPowGain|+$spellHpGain!")
+                }
+            } else {
+                logs.add("${card.name} không đủ 2 đồng minh hợp lệ nên vô hiệu!")
+            }
+            if (sourceIsPlayer && card.id == "card_tahm_kench_bayou_brunch") {
+                val tahmCopy = RoundEngine.createHandInstance(CardCatalog.getCard("card_tahm_kench"), isFleeting = false, isCreated = true)
+                val pile = s.playerDrawPile.toMutableList().apply {
+                    add(if (isEmpty()) 0 else activeRng.nextInt(size + 1), tahmCopy)
+                }
+                s = s.copy(playerDrawPile = pile)
+                logs.add("${card.name} tạo 1 lá Tahm Kench trong bộ bài!")
+            }
+        }
+        CardEffectType.HEAL_ALLY_OR_NEXUS -> {
+            val healAmt = maxOf(1, card.effectValue)
+            if (targetUnitId == "PLAYER_NEXUS" || (sourceIsPlayer && targetUnitId == "NEXUS")) {
+                s = s.copy(playerNexusHp = minOf(s.playerMaxHp, s.playerNexusHp + healAmt))
+                logs.add("${card.name} hồi $healAmt Máu cho Nhà Chính!")
+            } else if (targetUnitId == "ENEMY_NEXUS" || (!sourceIsPlayer && targetUnitId == "NEXUS")) {
+                s = s.copy(enemyNexusHp = minOf(s.enemyMaxHp, s.enemyNexusHp + healAmt))
+                logs.add("${card.name} của địch hồi $healAmt Máu cho Nhà Chính địch!")
+            } else if (sourceIsPlayer) {
+                val chosen = targetUnitId?.let { id ->
+                    s.playerBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK }
+                }
+                if (targetUnitId != null && chosen == null) {
+                    logs.add("${card.name} bị mất mục tiêu nên vô hiệu!")
+                } else if (chosen != null) {
+                    s = triggerFatedOnTarget(s, chosen.instanceId, sourceIsPlayer = true, logs = logs)
+                    s = healAllyUnit(s, chosen.instanceId, healAmt, logs)
+                } else {
+                    val injured = s.playerBoard
+                        .filter { it.template.type != CardType.LANDMARK && it.health < it.maxHealth }
+                        .maxByOrNull { it.maxHealth - it.health }
+                    if (injured != null) {
+                        s = healAllyUnit(s, injured.instanceId, healAmt, logs)
+                    } else {
+                        s = s.copy(playerNexusHp = minOf(s.playerMaxHp, s.playerNexusHp + healAmt))
+                        logs.add("${card.name} hồi $healAmt Máu cho Nhà Chính!")
+                    }
+                }
+            } else {
+                val chosen = targetUnitId?.let { id ->
+                    s.enemyBoard.find { it.instanceId == id && it.template.type != CardType.LANDMARK }
+                } ?: s.enemyBoard.filter { it.template.type != CardType.LANDMARK && it.health < it.maxHealth }
+                    .maxByOrNull { it.maxHealth - it.health }
+                if (chosen != null) {
+                    val nextHp = minOf(chosen.maxHealth, chosen.health + healAmt)
+                    s = s.copy(enemyBoard = s.enemyBoard.map { u ->
+                        if (u.instanceId == chosen.instanceId) u.copy(health = nextHp) else u
+                    })
+                    logs.add("${card.name} của địch hồi Máu cho ${chosen.template.name}.")
+                } else {
+                    s = s.copy(enemyNexusHp = minOf(s.enemyMaxHp, s.enemyNexusHp + healAmt))
+                    logs.add("${card.name} của địch hồi $healAmt Máu cho Nhà Chính địch!")
+                }
+            }
+            if (card.id == "card_health_potion") {
+                if (sourceIsPlayer) {
+                    val strongest = s.playerBoard
+                        .filter { it.template.type != CardType.LANDMARK }
+                        .maxWithOrNull(compareBy<UnitOnBoard> { it.effectivePower }.thenBy { it.health })
+                    if (strongest != null) {
+                        s = s.copy(playerBoard = s.playerBoard.map { u ->
+                            if (u.instanceId == strongest.instanceId) {
+                                u.copy(
+                                    power = u.power + 2,
+                                    health = u.health + 2,
+                                    maxHealth = u.maxHealth + 2
+                                )
+                            } else u
+                        })
+                        logs.add("${card.name} ban vĩnh viễn +2|+2 cho ${strongest.template.name}!")
+                    }
+                } else {
+                    val strongest = s.enemyBoard
+                        .filter { it.template.type != CardType.LANDMARK }
+                        .maxWithOrNull(compareBy<UnitOnBoard> { it.effectivePower }.thenBy { it.health })
+                    if (strongest != null) {
+                        s = s.copy(enemyBoard = s.enemyBoard.map { u ->
+                            if (u.instanceId == strongest.instanceId) {
+                                u.copy(
+                                    power = u.power + 2,
+                                    health = u.health + 2,
+                                    maxHealth = u.maxHealth + 2
+                                )
+                            } else u
+                        })
+                    }
+                }
+            }
+        }
         else -> {}
     }
     s = RoundEngine.refreshPluckyPoroEmpowerment(s)

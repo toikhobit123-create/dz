@@ -128,7 +128,7 @@ fun HomeHubScreen(
             Image(
                 painter = painterResource(id = selectedPortrait),
                 contentDescription = null,
-                contentScale = if (selectedChamp.id == "champ_tryndamere") ContentScale.Fit else ContentScale.Crop,
+                contentScale = if (selectedChamp.id == "champ_tryndamere" || selectedChamp.id == "champ_tahm_kench") ContentScale.Fit else ContentScale.Crop,
                 alpha = 0.18f,
                 modifier = Modifier.fillMaxSize()
             )
