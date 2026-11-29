@@ -192,7 +192,7 @@ internal object ChampionLevelUpEngine {
                 }
                 "card_tahm_kench" -> {
                     s.playerBoard.filter { it.template.id == "card_tahm_kench" && !it.isSilenced }.forEach { tahm ->
-                        s = resolveTahmKenchObliterateAndRelease(s, tahm.instanceId, releaseAllies = true, logs = logs)
+                        s = resolveTahmKenchObliterateAndRelease(s, tahm.instanceId, releaseAllies = true, logs = logs, isLevelUp = true)
                     }
                 }
             }
@@ -226,7 +226,7 @@ internal object ChampionLevelUpEngine {
         })
         s = registerLeveledUpChampionsAndSyncBoard(s, listOf(target.template.id), isPlayer = true)
         if (target.template.id == "card_tahm_kench") {
-            s = resolveTahmKenchObliterateAndRelease(s, target.instanceId, releaseAllies = true, logs = logs)
+            s = resolveTahmKenchObliterateAndRelease(s, target.instanceId, releaseAllies = true, logs = logs, isLevelUp = true)
         }
         logs.add("★ Ánh Hào Quang Tinh Tú thăng cấp ${target.template.name}!")
         s = applyPlayerLevelUpRelicsAndPowers(s, listOf(target.template.id), logs)

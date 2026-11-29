@@ -246,7 +246,7 @@ internal object CombatResolutionEngine {
                 )
             }
             if (atk.template.id == "card_tahm_kench" && atk.isLeveledUp && !atk.isSilenced) {
-                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = false, logs = logs)
+                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = true, logs = logs)
             }
         }
         if (attackers.isNotEmpty() && s.championId == "champ_tryndamere" && s.starLevel >= 2) {
@@ -1264,7 +1264,7 @@ internal object CombatResolutionEngine {
                 )
             }
             if (playerIsAttacking && atk.template.id == "card_tahm_kench" && atk.isLeveledUp && !atk.isSilenced) {
-                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = false, logs = logs)
+                s = resolveTahmKenchObliterateAndRelease(s, atk.instanceId, releaseAllies = true, logs = logs)
             }
         }
         if (playerIsAttacking && validAttackers.isNotEmpty() && s.championId == "champ_tryndamere" && s.starLevel >= 2) {

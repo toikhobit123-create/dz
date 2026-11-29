@@ -110,6 +110,8 @@ import com.example.ui.components.PlayerHandOverlay
 import com.example.ui.components.RightManaActionDial
 import com.example.ui.components.SpellSkillEffectOverlay
 import com.example.ui.components.SpellSkillVfxEvent
+import com.example.ui.components.TahmFeastReleaseOverlay
+import com.example.ui.components.TahmFeastVfxEvent
 import com.example.ui.components.StackedDeckPile
 import com.example.ui.components.UnitToken
 import com.example.ui.components.fantasyHeadingStyle
@@ -173,6 +175,9 @@ fun CombatScreen(
     var activeDrag by remember { mutableStateOf<ActiveDragState?>(null) }
     var dragWarningText by remember { mutableStateOf<String?>(null) }
     var activeLevelUpBanner by remember { mutableStateOf<UnitOnBoard?>(null) }
+    var activeTahmLevelUpSummary by remember { mutableStateOf<TahmFeastSummary?>(null) }
+    val activeTahmFeastVfx = remember { mutableStateListOf<TahmFeastVfxEvent>() }
+    var lastHandledTahmFeastId by remember { mutableStateOf<String?>(null) }
     val knownChampionLevels = remember { mutableStateMapOf<String, Boolean>() }
     val shownLevelUpTemplates = remember { mutableStateMapOf<String, Boolean>() }
     var champTrackingInitialized by remember { mutableStateOf(false) }
@@ -191,8 +196,13 @@ fun CombatScreen(
     }
     LaunchedEffect(activeLevelUpBanner) {
         if (activeLevelUpBanner != null) {
-            kotlinx.coroutines.delay(2100)
+            val stayMs = if (activeLevelUpBanner?.template?.id == "card_tahm_kench" &&
+                activeTahmLevelUpSummary != null &&
+                (activeTahmLevelUpSummary!!.obliteratedEnemies.isNotEmpty() || activeTahmLevelUpSummary!!.releasedAllies.isNotEmpty())
+            ) 2900L else 2100L
+            kotlinx.coroutines.delay(stayMs)
             activeLevelUpBanner = null
+            activeTahmLevelUpSummary = null
         }
     }
     LaunchedEffect(combat.playerHand, combat.priorityHolder, combat.phase) {
@@ -213,7 +223,7 @@ fun CombatScreen(
             isHandExpanded = false
         }
     }
-    LaunchedEffect(combat.playerBoard, combat.enemyBoard) {
+    LaunchedEffect(combat.playerBoard, combat.enemyBoard, combat.lastTahmFeastEvent) {
         val current = inspectedUnit
         if (current != null &&
             combat.playerBoard.none { it.instanceId == current.instanceId } &&
@@ -230,6 +240,7 @@ fun CombatScreen(
                     shownLevelUpTemplates["${it.ownerIsPlayer}_${it.template.id}"] = true
                 }
             }
+            lastHandledTahmFeastId = combat.lastTahmFeastEvent?.eventId
             champTrackingInitialized = true
         } else {
             val newlyLeveled = allChamps.firstOrNull { u ->
@@ -238,9 +249,38 @@ fun CombatScreen(
                     knownChampionLevels[u.instanceId] != true &&
                     shownLevelUpTemplates[champKey] != true
             }
+            val feast = combat.lastTahmFeastEvent
+            var tahmSummaryForBanner: TahmFeastSummary? = null
+            if (feast != null && feast.eventId != lastHandledTahmFeastId) {
+                lastHandledTahmFeastId = feast.eventId
+                if (feast.obliteratedEnemies.isNotEmpty() || feast.releasedAllies.isNotEmpty()) {
+                    if (feast.isLevelUp) {
+                        tahmSummaryForBanner = TahmFeastSummary(
+                            obliteratedEnemies = feast.obliteratedEnemies,
+                            releasedAllies = feast.releasedAllies
+                        )
+                    }
+                    activeTahmFeastVfx.add(
+                        TahmFeastVfxEvent(
+                            id = feast.eventId,
+                            tahmInstanceId = feast.tahmInstanceId,
+                            isLevelUp = feast.isLevelUp,
+                            obliteratedEnemies = feast.obliteratedEnemies,
+                            releasedAllies = feast.releasedAllies
+                        )
+                    )
+                    while (activeTahmFeastVfx.size > 3) {
+                        activeTahmFeastVfx.removeAt(0)
+                    }
+                }
+            }
+
             if (newlyLeveled != null) {
                 shownLevelUpTemplates["${newlyLeveled.ownerIsPlayer}_${newlyLeveled.template.id}"] = true
+                activeTahmLevelUpSummary = tahmSummaryForBanner
                 activeLevelUpBanner = newlyLeveled
+            } else if (tahmSummaryForBanner != null && activeLevelUpBanner?.template?.id == "card_tahm_kench") {
+                activeTahmLevelUpSummary = tahmSummaryForBanner
             }
             allChamps.forEach { knownChampionLevels[it.instanceId] = it.isLeveledUp }
         }
@@ -397,6 +437,14 @@ fun CombatScreen(
         val offsets = parts.mapNotNull { part -> resolveSingleTargetNorm(part) }
         return when {
             offsets.isEmpty() -> null to emptyList()
+            card.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE && offsets.size == 1 -> {
+                val tahmNorm = combat.playerBoard
+                    .filter { it.template.id == "card_tahm_kench" }
+                    .sortedWith(compareByDescending<UnitOnBoard> { it.isLeveledUp }.thenByDescending { it.health })
+                    .firstOrNull()
+                    ?.let { resolveSingleTargetNorm(it.instanceId) }
+                offsets.first() to listOfNotNull(tahmNorm)
+            }
             card.effectType == CardEffectType.SINGLE_COMBAT_STRIKE && offsets.size >= 2 ->
                 offsets.last() to listOf(offsets.first())
             else -> offsets.first() to offsets.drop(1)
@@ -626,8 +674,7 @@ fun CombatScreen(
                 when {
                     validAllyIds.isEmpty() || validEnemyIds.isEmpty() -> {
                         dragWarningText = when (card.template.effectType) {
-                            CardEffectType.SACRIFICE_DAMAGE,
-                            CardEffectType.ACQUIRED_TASTE_CAPTURE -> "Cần ít nhất 1 đồng minh và 1 kẻ địch!"
+                            CardEffectType.SACRIFICE_DAMAGE -> "Cần ít nhất 1 đồng minh và 1 kẻ địch!"
                             else -> "Cần ít nhất 1 đồng minh và 1 kẻ địch để Đấu Tay Đôi!"
                         }
                     }
@@ -1633,11 +1680,27 @@ fun CombatScreen(
                 .zIndex(74f)
         )
 
+        // Tahm Kench Lv2 Obliterate Enemies & Release Allies Board VFX Overlay
+        TahmFeastReleaseOverlay(
+            events = activeTahmFeastVfx,
+            resolveUnitNorm = { unitId -> resolveSingleTargetNorm(unitId) },
+            onFinished = { finishedId ->
+                activeTahmFeastVfx.removeAll { it.id == finishedId }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(75f)
+        )
+
         // Champion Level-Up (Lv2) Showcase Overlay Animation
         activeLevelUpBanner?.let { leveledChamp ->
             ChampionLevelUpBannerOverlay(
                 unit = leveledChamp,
-                onDismiss = { activeLevelUpBanner = null }
+                tahmFeastSummary = if (leveledChamp.template.id == "card_tahm_kench") activeTahmLevelUpSummary else null,
+                onDismiss = {
+                    activeLevelUpBanner = null
+                    activeTahmLevelUpSummary = null
+                }
             )
         }
     }

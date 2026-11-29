@@ -634,14 +634,8 @@ internal fun BoxScope.TargetingAndDragOverlays(
             activePendingCard.template.effectType == CardEffectType.SACRIFICE_DAMAGE ->
             "Chọn KẺ ĐỊCH gây sát thương cho ${activePendingCard.template.name}"
         activePendingCard != null &&
-            activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
-            activePendingCard.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
-            pendingFirstUnitId == null ->
-            "Chọn ĐỒNG MINH Bắt Giữ cho ${activePendingCard.template.name}"
-        activePendingCard != null &&
-            activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
             activePendingCard.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE ->
-            "Chọn KẺ ĐỊCH bị Bắt Giữ cho ${activePendingCard.template.name}"
+            "Chọn KẺ ĐỊCH để Tahm Kench Bắt Giữ (${activePendingCard.template.name})"
         activePendingCard != null &&
             activePendingSpec?.targetType == TargetType.UNIT_PAIR &&
             pendingFirstUnitId == null ->

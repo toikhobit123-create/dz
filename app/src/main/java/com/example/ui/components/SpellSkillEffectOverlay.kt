@@ -5,17 +5,21 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -48,13 +53,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CardEffectType
 import com.example.model.CardTemplate
 import com.example.model.Keyword
 import com.example.model.SpellSpeed
+import com.example.model.UnitOnBoard
 import com.example.ui.theme.ArcaneCyan
+import com.example.ui.theme.BgDeep
 import com.example.ui.theme.CrimsonNexus
 import com.example.ui.theme.EmeraldHeal
 import com.example.ui.theme.EpicViolet
@@ -63,8 +71,10 @@ import com.example.ui.theme.HextechGoldBright
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LegendaryAmber
 import com.example.ui.theme.ParchmentWhite
+import com.example.ui.theme.PlusJakartaSansFamily
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Immutable
@@ -83,6 +93,7 @@ private enum class SpellVisualStyle {
     ARCANE_PROJECTILE,
     TEMPEST_LIGHTNING,
     SHIELD_GOLDEN_BUFF,
+    ABYSSAL_CAPTURE,
     SEISMIC_COSMIC
 }
 
@@ -106,6 +117,9 @@ private fun visualStyleFor(card: CardTemplate): SpellVisualStyle = when {
     card.effectType == CardEffectType.STUN_TARGET ||
         card.effectType == CardEffectType.RECALL_OR_STUN -> SpellVisualStyle.TEMPEST_LIGHTNING
 
+    card.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE ||
+        card.effectType == CardEffectType.BAYOU_BRUNCH_CAPTURE -> SpellVisualStyle.ABYSSAL_CAPTURE
+
     card.effectType == CardEffectType.GIVE_BARRIER_AND_DRAW ||
         card.effectType == CardEffectType.RALLY_AND_SHIELD ||
         card.effectType == CardEffectType.RALLY ||
@@ -127,6 +141,7 @@ private fun accentColorFor(card: CardTemplate, style: SpellVisualStyle, sourceIs
     }
     SpellVisualStyle.TEMPEST_LIGHTNING -> Color(0xFF5EEAD4)
     SpellVisualStyle.SHIELD_GOLDEN_BUFF -> HextechGoldBright
+    SpellVisualStyle.ABYSSAL_CAPTURE -> Color(0xFF14B8A6)
     SpellVisualStyle.SEISMIC_COSMIC -> if (card.effectType == CardEffectType.DRAIN) EmeraldHeal else EpicViolet
 }
 
@@ -301,6 +316,17 @@ private fun SpellSkillVfxLayer(
                                     )
                                 }
                             }
+                            SpellVisualStyle.ABYSSAL_CAPTURE -> {
+                                val victimPt = targetPt
+                                val captorPt = allTargets.getOrNull(1)
+                                drawAbyssalCaptureVfx(
+                                    p = p,
+                                    alpha = fadeAlpha,
+                                    victim = victimPt,
+                                    captor = captorPt,
+                                    accent = accent
+                                )
+                            }
                             SpellVisualStyle.SEISMIC_COSMIC -> {
                                 for (idx in allTargets.indices) {
                                     drawSeismicCosmicVfx(
@@ -365,7 +391,7 @@ private fun SpellSkillVfxLayer(
                         SpellVisualStyle.BLIZZARD_AOE, SpellVisualStyle.FROST_TARGET -> Icons.Default.AcUnit
                         SpellVisualStyle.SHIELD_GOLDEN_BUFF -> Icons.Default.Shield
                         SpellVisualStyle.ARCANE_PROJECTILE, SpellVisualStyle.TEMPEST_LIGHTNING -> Icons.Default.Bolt
-                        SpellVisualStyle.SEISMIC_COSMIC -> Icons.Default.AutoAwesome
+                        SpellVisualStyle.ABYSSAL_CAPTURE, SpellVisualStyle.SEISMIC_COSMIC -> Icons.Default.AutoAwesome
                     }
                     Icon(
                         imageVector = iconVector,
@@ -732,4 +758,288 @@ private fun DrawScope.drawIceDiamond(
     path.lineTo(center.x - perpX * halfW, center.y - perpY * halfW)
     path.close()
     drawPath(path = path, color = color)
+}
+
+private fun DrawScope.drawAbyssalCaptureVfx(
+    p: Float,
+    alpha: Float,
+    victim: Offset,
+    captor: Offset?,
+    accent: Color
+) {
+    val biteRadius = size.minDimension * (0.14f * (1f - p * 0.65f)).coerceAtLeast(0.03f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF0F766E).copy(alpha = 0.55f * alpha), Color.Transparent),
+            center = victim,
+            radius = biteRadius * 1.4f
+        ),
+        radius = biteRadius * 1.4f,
+        center = victim
+    )
+    drawCircle(
+        color = accent.copy(alpha = 0.85f * alpha),
+        radius = biteRadius,
+        center = victim,
+        style = Stroke(width = 3.2.dp.toPx())
+    )
+    if (captor != null) {
+        val travel = ((p - 0.15f) / 0.7f).coerceIn(0f, 1f)
+        val ctrl = Offset((victim.x + captor.x) * 0.5f, minOf(victim.y, captor.y) - size.height * 0.08f)
+        val inv = 1f - travel
+        val orb = Offset(
+            x = inv * inv * victim.x + 2f * inv * travel * ctrl.x + travel * travel * captor.x,
+            y = inv * inv * victim.y + 2f * inv * travel * ctrl.y + travel * travel * captor.y
+        )
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(accent.copy(alpha = 0.2f * alpha), HextechGoldBright.copy(alpha = 0.85f * alpha)),
+                start = victim,
+                end = orb
+            ),
+            start = victim,
+            end = orb,
+            strokeWidth = 3.5.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = HextechGoldBright.copy(alpha = 0.92f * alpha),
+            radius = 8.dp.toPx(),
+            center = orb
+        )
+        drawCircle(
+            color = accent.copy(alpha = 0.75f * alpha),
+            radius = size.minDimension * (0.04f + 0.09f * travel),
+            center = captor,
+            style = Stroke(width = 2.4.dp.toPx())
+        )
+    }
+}
+
+@Immutable
+data class TahmFeastVfxEvent(
+    val id: String,
+    val tahmInstanceId: String,
+    val isLevelUp: Boolean,
+    val obliteratedEnemies: List<UnitOnBoard>,
+    val releasedAllies: List<UnitOnBoard>
+)
+
+@Composable
+fun TahmFeastReleaseOverlay(
+    events: List<TahmFeastVfxEvent>,
+    resolveUnitNorm: (String) -> Offset?,
+    onFinished: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (events.isEmpty()) return
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("tahm_feast_vfx_overlay")
+    ) {
+        events.forEach { event ->
+            key(event.id) {
+                TahmFeastReleaseLayer(
+                    event = event,
+                    resolveUnitNorm = resolveUnitNorm,
+                    onFinished = onFinished
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TahmFeastReleaseLayer(
+    event: TahmFeastVfxEvent,
+    resolveUnitNorm: (String) -> Offset?,
+    onFinished: (String) -> Unit
+) {
+    val progress = remember(event.id) { Animatable(0f) }
+
+    LaunchedEffect(event.id) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+        )
+        onFinished(event.id)
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val p = progress.value
+        val fadeAlpha = when {
+            p < 0.14f -> (p / 0.14f).coerceIn(0f, 1f)
+            p > 0.78f -> ((1f - p) / 0.22f).coerceIn(0f, 1f)
+            else -> 1f
+        }
+        val tahmNorm = resolveUnitNorm(event.tahmInstanceId) ?: Offset(0.45f, 0.72f)
+        val tahmPt = Offset(tahmNorm.x * widthPx, tahmNorm.y * heightPx)
+        val allyPoints = event.releasedAllies.mapIndexed { idx, ally ->
+            val norm = resolveUnitNorm(ally.instanceId) ?: Offset(
+                (0.28f + idx * 0.18f).coerceIn(0.15f, 0.85f),
+                0.76f
+            )
+            ally to Offset(norm.x * widthPx, norm.y * heightPx)
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val teal = Color(0xFF14B8A6)
+            val mint = Color(0xFF34D399)
+            val vortexRadius = size.minDimension * (0.07f + 0.16f * p)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(teal.copy(alpha = 0.42f * fadeAlpha), Color.Transparent),
+                    center = tahmPt,
+                    radius = vortexRadius * 1.35f
+                ),
+                radius = vortexRadius * 1.35f,
+                center = tahmPt
+            )
+            drawCircle(
+                color = HextechGoldBright.copy(alpha = 0.90f * fadeAlpha),
+                radius = vortexRadius,
+                center = tahmPt,
+                style = Stroke(width = 3.2.dp.toPx())
+            )
+            drawCircle(
+                color = teal.copy(alpha = 0.78f * fadeAlpha),
+                radius = vortexRadius * 0.68f,
+                center = tahmPt,
+                style = Stroke(width = 2.dp.toPx())
+            )
+
+            // Obliterated enemies: crimson shatter rays bursting from Tahm Kench
+            if (event.obliteratedEnemies.isNotEmpty()) {
+                val shardCount = (event.obliteratedEnemies.size * 6).coerceIn(6, 18)
+                val burstDist = size.minDimension * (0.04f + 0.18f * p)
+                for (i in 0 until shardCount) {
+                    val angle = (2.0 * PI * i / shardCount) + (p * 1.4)
+                    val inner = Offset(
+                        tahmPt.x + cos(angle).toFloat() * (burstDist * 0.45f),
+                        tahmPt.y + sin(angle).toFloat() * (burstDist * 0.45f)
+                    )
+                    val outer = Offset(
+                        tahmPt.x + cos(angle).toFloat() * burstDist,
+                        tahmPt.y + sin(angle).toFloat() * burstDist
+                    )
+                    drawLine(
+                        color = CrimsonNexus.copy(alpha = 0.92f * fadeAlpha),
+                        start = inner,
+                        end = outer,
+                        strokeWidth = 3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = HextechGoldBright.copy(alpha = 0.8f * fadeAlpha),
+                        radius = 2.6.dp.toPx(),
+                        center = outer
+                    )
+                }
+            }
+
+            // Released allies: emerald rescue arcs flying from Tahm Kench to each released ally + arrival halo
+            val arcT = (p / 0.65f).coerceIn(0f, 1f)
+            allyPoints.forEach { (_, allyPt) ->
+                val ctrl = Offset(
+                    x = (tahmPt.x + allyPt.x) * 0.5f,
+                    y = minOf(tahmPt.y, allyPt.y) - size.height * 0.09f
+                )
+                val inv = 1f - arcT
+                val head = Offset(
+                    x = inv * inv * tahmPt.x + 2f * inv * arcT * ctrl.x + arcT * arcT * allyPt.x,
+                    y = inv * inv * tahmPt.y + 2f * inv * arcT * ctrl.y + arcT * arcT * allyPt.y
+                )
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(teal.copy(alpha = 0.25f * fadeAlpha), mint.copy(alpha = 0.95f * fadeAlpha)),
+                        start = tahmPt,
+                        end = head
+                    ),
+                    start = tahmPt,
+                    end = head,
+                    strokeWidth = 4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawCircle(
+                    color = mint.copy(alpha = 0.95f * fadeAlpha),
+                    radius = 7.dp.toPx(),
+                    center = head
+                )
+                if (arcT > 0.55f) {
+                    val haloP = ((arcT - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                    val haloR = size.minDimension * (0.04f + 0.08f * haloP)
+                    drawCircle(
+                        color = mint.copy(alpha = 0.9f * fadeAlpha),
+                        radius = haloR,
+                        center = allyPt,
+                        style = Stroke(width = 3.dp.toPx())
+                    )
+                }
+            }
+        }
+
+        // Floating Obliterate badge above Tahm Kench
+        if (event.obliteratedEnemies.isNotEmpty()) {
+            val namesPreview = event.obliteratedEnemies.joinToString(", ") { it.template.name }
+            Surface(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (tahmPt.x - 110f).roundToInt().coerceIn(8, (widthPx - 220f).roundToInt().coerceAtLeast(8)),
+                            y = (tahmPt.y - 96f - p * 26f).roundToInt().coerceAtLeast(12)
+                        )
+                    }
+                    .widthIn(max = 220.dp)
+                    .graphicsLayer { alpha = fadeAlpha }
+                    .testTag("tahm_obliterate_vfx_badge"),
+                shape = RoundedCornerShape(12.dp),
+                color = BgDeep.copy(alpha = 0.94f),
+                border = BorderStroke(1.5.dp, CrimsonNexus)
+            ) {
+                Text(
+                    text = "HỦY DIỆT ×${event.obliteratedEnemies.size}: $namesPreview",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.5.sp,
+                    color = Color(0xFFFCA5A5),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        // Floating Release badges above each freed ally
+        allyPoints.forEach { (ally, allyPt) ->
+            Surface(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (allyPt.x - 80f).roundToInt().coerceIn(8, (widthPx - 160f).roundToInt().coerceAtLeast(8)),
+                            y = (allyPt.y - 76f - p * 22f).roundToInt().coerceAtLeast(12)
+                        )
+                    }
+                    .graphicsLayer { alpha = fadeAlpha }
+                    .testTag("tahm_release_vfx_${ally.instanceId}"),
+                shape = RoundedCornerShape(12.dp),
+                color = BgDeep.copy(alpha = 0.94f),
+                border = BorderStroke(1.5.dp, Color(0xFF34D399))
+            ) {
+                Text(
+                    text = "ĐƯỢC THẢ • ${ally.template.name}",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.sp,
+                    color = Color(0xFF6EE7B7),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+    }
 }

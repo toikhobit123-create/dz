@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -577,6 +579,45 @@ fun UnitInspectOverlay(
                             color = if (unit.levelProgress >= 15) AccentIce else AccentGold,
                             modifier = Modifier.testTag("unit_inspect_viego_progress")
                         )
+                    }
+                    if (unit.template.id == "card_tahm_kench" && !unit.isLeveledUp && !unit.isSilenced) {
+                        Text(
+                            text = "Tiến độ Thăng Cấp: ${unit.levelProgress}/3 bài quân đã Bắt Giữ (gồm cả đồng minh & địch)",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = descFontSize,
+                            color = if (unit.levelProgress >= 2) AccentIce else AccentGold,
+                            modifier = Modifier.testTag("unit_inspect_tahm_progress")
+                        )
+                    }
+                    if (unit.capturedUnits.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(GameRadius.control))
+                                .background(BgDeep.copy(alpha = 0.72f))
+                                .border(1.dp, BorderGoldMuted, RoundedCornerShape(GameRadius.control))
+                                .padding(GameSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Đang Bắt Giữ (${unit.capturedUnits.size}):",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = descFontSize,
+                                color = AccentGold
+                            )
+                            unit.capturedUnits.forEach { cap ->
+                                val roleColor = if (cap.ownerIsPlayer) SemanticHeal else SemanticDanger
+                                val roleDesc = if (cap.ownerIsPlayer) "Đồng minh • Sẽ được thả" else "Kẻ địch • Sẽ bị Hủy Diệt"
+                                Text(
+                                    text = "• ${cap.template.name} (${cap.effectivePower}|${cap.health}) — $roleDesc",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = descFontSize,
+                                    color = roleColor
+                                )
+                            }
+                        }
                     }
                     val statusKeywords = buildList {
                         if (unit.hasBarrier) add(com.example.model.Keyword.BARRIER)
@@ -1140,9 +1181,16 @@ fun CombatGameOverDialog(
     )
 }
 
+@Immutable
+data class TahmFeastSummary(
+    val obliteratedEnemies: List<UnitOnBoard> = emptyList(),
+    val releasedAllies: List<UnitOnBoard> = emptyList()
+)
+
 @Composable
 fun ChampionLevelUpBannerOverlay(
     unit: UnitOnBoard,
+    tahmFeastSummary: TahmFeastSummary? = null,
     onDismiss: () -> Unit
 ) {
     val revealScale = remember(unit.instanceId) { Animatable(0.85f) }
@@ -1161,6 +1209,7 @@ fun ChampionLevelUpBannerOverlay(
         "card_lux" -> "Ánh Sáng Tối Thượng — Cầu Vồng Rực Rỡ"
         "card_yasuo" -> "Tuyệt Kỹ Kiếm Gió — Bão Thép"
         "card_tryndamere" -> "Cuồng Nộ Bất Diệt — 9|9 Áp Đảo, Kiên Cường, Đáng Sợ"
+        "card_tahm_kench" -> "Thủy Quái Thức Tỉnh — Hủy Diệt Địch & Thả Đồng Minh"
         else -> "Sức mạnh anh hùng thức tỉnh (+${unit.template.levelUpPowerBonus}/+${unit.template.levelUpHealthBonus})"
     }
 
@@ -1297,6 +1346,75 @@ fun ChampionLevelUpBannerOverlay(
                             style = statNumericStyle(12.sp, TextPrimary),
                             modifier = Modifier.padding(horizontal = GameSpacing.sm, vertical = GameSpacing.xs)
                         )
+                    }
+                }
+
+                if (unit.template.id == "card_tahm_kench" && tahmFeastSummary != null) {
+                    if (tahmFeastSummary.obliteratedEnemies.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tahm_levelup_obliterated_box"),
+                            shape = RoundedCornerShape(GameRadius.control),
+                            color = BgDeep.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, SemanticDanger)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = GameSpacing.sm, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "ĐÃ HỦY DIỆT (${tahmFeastSummary.obliteratedEnemies.size} Kẻ Địch)",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFFCA5A5)
+                                )
+                                tahmFeastSummary.obliteratedEnemies.forEach { enemy ->
+                                    Text(
+                                        text = "• ${enemy.template.name} (${enemy.effectivePower}|${enemy.health}) — Bị xóa vĩnh viễn",
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 10.5.sp,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (tahmFeastSummary.releasedAllies.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tahm_levelup_released_box"),
+                            shape = RoundedCornerShape(GameRadius.control),
+                            color = BgDeep.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, SemanticHeal)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = GameSpacing.sm, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "ĐÃ THẢ RA SÂN (${tahmFeastSummary.releasedAllies.size} Đồng Minh)",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF6EE7B7)
+                                )
+                                tahmFeastSummary.releasedAllies.forEach { ally ->
+                                    Text(
+                                        text = "• ${ally.template.name} (${ally.effectivePower}|${ally.health}) — Trở lại Hàng Chờ",
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 10.5.sp,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

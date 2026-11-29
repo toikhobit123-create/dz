@@ -989,7 +989,10 @@ internal fun resolveSingleSpellEffect(
             val enemyBoard = if (sourceIsPlayer) s.enemyBoard else s.playerBoard
             val ally = when {
                 parts != null && parts.size == 2 -> allyBoard.find { it.instanceId == parts[0] && it.template.type != CardType.LANDMARK }
-                else -> allyBoard.filter { it.template.type != CardType.LANDMARK }.maxByOrNull { it.health }
+                else -> allyBoard
+                    .filter { it.template.id == "card_tahm_kench" }
+                    .sortedWith(compareByDescending<UnitOnBoard> { it.isLeveledUp }.thenByDescending { it.health })
+                    .firstOrNull()
             }
             val enemy = when {
                 parts != null && parts.size == 2 -> enemyBoard.find { it.instanceId == parts[1] && it.template.type != CardType.LANDMARK }

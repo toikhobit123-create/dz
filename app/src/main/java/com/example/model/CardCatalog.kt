@@ -1374,13 +1374,13 @@ object CardCatalog {
             id = "card_acquired_taste", name = "Khẩu Vị Lạ Kỳ", region = Region.BILGEWATER, type = CardType.SPELL,
             cost = 2, spellSpeed = SpellSpeed.SLOW,
             keywords = setOf(Keyword.FLEETING),
-            description = "Phù Du. Chọn 1 đồng minh và 1 kẻ địch: Kẻ địch đó Ra Đòn lên đồng minh, sau đó đồng minh Bắt Giữ kẻ địch đó.",
+            description = "Phù Du. Tahm Kench nuốt chửng một bài quân đối thủ. Nó sẽ Ra Đòn đánh hắn, sau đó hắn Bắt Giữ nó.",
             effectType = CardEffectType.ACQUIRED_TASTE_CAPTURE,
             targeting = CardTargetingSpec(
-                targetType = TargetType.UNIT_PAIR,
-                targetSide = TargetSide.ALLY_AND_ENEMY,
-                targetCount = 2,
-                scope = EffectScope.MULTI_TARGET
+                targetType = TargetType.UNIT,
+                targetSide = TargetSide.ENEMY,
+                targetCount = 1,
+                scope = EffectScope.SINGLE_TARGET
             ),
             isCollectibleReward = false, rarity = Rarity.RARE
         ),

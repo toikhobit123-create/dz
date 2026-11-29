@@ -14,6 +14,8 @@ import com.example.model.Keyword
 import com.example.model.Region
 import com.example.model.RunState
 import com.example.model.SpellSpeed
+import com.example.model.TargetSide
+import com.example.model.TargetType
 import com.example.model.UnitOnBoard
 import com.example.ui.components.cardPortraitRes
 import com.example.ui.components.championPortraitRes
@@ -384,6 +386,19 @@ class TahmKenchDeckUnitTest {
         val taste = RoundEngine.createHandInstance(CardCatalog.getCard("card_acquired_taste"), isFleeting = true)
         val bayou = RoundEngine.createHandInstance(CardCatalog.getCard("card_bayou_brunch"))
 
+        assertEquals(TargetType.UNIT, taste.template.targeting.targetType)
+        assertEquals(TargetSide.ENEMY, taste.template.targeting.targetSide)
+        assertEquals(1, taste.template.targeting.targetCount)
+
+        // Cannot play Acquired Taste without Tahm Kench on board
+        val stateWithoutTahm = tahmState(
+            starLevel = 6,
+            playerMana = 4,
+            playerBoard = listOf(allyToEat),
+            enemyBoard = listOf(enemy)
+        ).copy(playerHand = listOf(taste))
+        assertFalse("Acquired Taste requires Tahm Kench on board", stateWithoutTahm.canPlayCard(taste))
+
         // 1. Acquired Taste keeps cost 2 at 6★ and switches speed from SLOW to FAST (usable in combat!)
         var s = tahmState(
             starLevel = 6,
@@ -401,11 +416,11 @@ class TahmKenchDeckUnitTest {
         assertTrue("Acquired Taste must be playable in combat as Fast spell at 6★", s.canPlayCard(taste))
         assertFalse("Bayou Brunch stays Slow so cannot be played in combat", s.canPlayCard(bayou))
 
-        // 2. Play Acquired Taste in combat -> enemy strikes Tahm (6 dmg -> 7-6=1, +2|+2 from 3★ -> 5|3), then Lv2 Tahm captures enemy!
+        // 2. Play Acquired Taste targeting ONLY enemy -> enemy strikes Tahm (6 dmg -> 7-6=1, +2|+2 from 3★ -> 5|3), then Lv2 Tahm captures enemy!
         //    6★ grants positive keywords permanently (SCOUT, REGENERATION, OVERWHELM — NOT AGITATED or VULNERABLE)
         //    and gives enemy's current Power|Health (+6|+6) temporarily this round!
         //    2★ creates 1 copy of Razorscale Hunter in hand with -1 cost (5 -> 4).
-        s = SpellResolver.playCardFromHand(s, taste.instanceId, targetUnitId = "tahm_lv2|big_enemy")
+        s = SpellResolver.playCardFromHand(s, taste.instanceId, targetUnitId = "big_enemy")
         s = CombatEngine.resolveSpellStack(s)
 
         val tahmAfterEnemyCapture = s.playerBoard.first { it.instanceId == "tahm_lv2" }
@@ -448,5 +463,116 @@ class TahmKenchDeckUnitTest {
         val createdSpirit = sChamp.playerHand.lastOrNull { it.template.id == "card_wandering_water_spirit" }
         assertNotNull("2★ must create copy of captured ally in hand", createdSpirit)
         assertEquals(2, createdSpirit!!.effectiveCost) // 3 - 1 = 2
+
+        // 4. Lv2 Tahm Kench Attack trigger: obliterates captured enemies and releases captured allies
+        assertEquals(2, sChamp.playerBoard.first { it.instanceId == "tahm_lv2" }.capturedUnits.size)
+        assertTrue(sChamp.playerBoard.none { it.instanceId == "ally_snack" })
+        var sLv2Attack = sChamp.copy(
+            priorityHolder = PriorityHolder.PLAYER,
+            playerHasAttackToken = true,
+            phase = CombatPhase.MAIN_ACTION_PHASE
+        )
+        sLv2Attack = CombatEngine.enterAttackDeclaration(sLv2Attack)
+        sLv2Attack = CombatEngine.toggleUnitAttack(sLv2Attack, "tahm_lv2")
+        sLv2Attack = CombatEngine.commitPlayerAttack(sLv2Attack)
+
+        val tahmAfterAttack = sLv2Attack.playerBoard.first { it.instanceId == "tahm_lv2" }
+        assertTrue("Lv2 Tahm Kench attack must empty capturedUnits", tahmAfterAttack.capturedUnits.isEmpty())
+        assertTrue("Captured enemy must remain obliterated", sLv2Attack.enemyBoard.none { it.instanceId == "big_enemy" })
+        assertTrue("Captured ally must be released back onto player board", sLv2Attack.playerBoard.any { it.instanceId == "ally_snack" })
+        assertNotNull(sLv2Attack.lastTahmFeastEvent)
+        assertFalse(sLv2Attack.lastTahmFeastEvent!!.isLevelUp)
+        assertEquals(listOf("big_enemy"), sLv2Attack.lastTahmFeastEvent!!.obliteratedEnemies.map { it.instanceId })
+        assertEquals(listOf("ally_snack"), sLv2Attack.lastTahmFeastEvent!!.releasedAllies.map { it.instanceId })
+    }
+
+    @Test
+    fun `lv1 tahm kench capturing 3 mixed units levels up obliterates enemies releases allies and emits feast event`() {
+        val tahmLv1 = UnitOnBoard(
+            instanceId = "tahm_lv1",
+            template = CardCatalog.getCard("card_tahm_kench"),
+            ownerIsPlayer = true,
+            power = 2,
+            health = 6,
+            maxHealth = 6,
+            keywords = emptySet(),
+            isLeveledUp = false
+        )
+        val allySnack = UnitOnBoard(
+            instanceId = "ally_1",
+            template = CardCatalog.getCard("card_wandering_water_spirit"),
+            ownerIsPlayer = true,
+            power = 5,
+            health = 4,
+            maxHealth = 4,
+            keywords = setOf(Keyword.ATTUNE)
+        )
+        val enemy1 = UnitOnBoard(
+            instanceId = "enemy_1",
+            template = CardCatalog.getCard("card_cithria"),
+            ownerIsPlayer = false,
+            power = 2,
+            health = 2,
+            maxHealth = 2,
+            keywords = emptySet()
+        )
+        val enemy2 = UnitOnBoard(
+            instanceId = "enemy_2",
+            template = CardCatalog.getCard("card_brightsteel_protector"),
+            ownerIsPlayer = false,
+            power = 3,
+            health = 2,
+            maxHealth = 2,
+            keywords = emptySet()
+        )
+        val bayou = RoundEngine.createHandInstance(CardCatalog.getCard("card_bayou_brunch"))
+        val taste1 = RoundEngine.createHandInstance(CardCatalog.getCard("card_acquired_taste"), isFleeting = true)
+        val taste2 = RoundEngine.createHandInstance(CardCatalog.getCard("card_acquired_taste"), isFleeting = true)
+
+        var s = tahmState(
+            starLevel = 3,
+            playerMana = 10,
+            playerSpellMana = 3,
+            playerBoard = listOf(tahmLv1, allySnack),
+            enemyBoard = listOf(enemy1, enemy2)
+        ).copy(
+            playerHand = listOf(bayou, taste1, taste2),
+            priorityHolder = PriorityHolder.PLAYER,
+            phase = CombatPhase.MAIN_ACTION_PHASE
+        )
+
+        // Capture #1: ally via Bayou Brunch (1/3)
+        s = SpellResolver.playCardFromHand(s, bayou.instanceId, targetUnitId = "tahm_lv1|ally_1")
+        s = CombatEngine.resolveSpellStack(s)
+        var liveTahm = s.playerBoard.first { it.instanceId == "tahm_lv1" }
+        assertFalse(liveTahm.isLeveledUp)
+        assertEquals(1, liveTahm.levelProgress)
+        assertEquals(1, liveTahm.capturedUnits.size)
+
+        // Capture #2: enemy1 via Acquired Taste (2/3)
+        s = s.copy(priorityHolder = PriorityHolder.PLAYER)
+        s = SpellResolver.playCardFromHand(s, taste1.instanceId, targetUnitId = "enemy_1")
+        s = CombatEngine.resolveSpellStack(s)
+        liveTahm = s.playerBoard.first { it.instanceId == "tahm_lv1" }
+        assertFalse(liveTahm.isLeveledUp)
+        assertEquals(2, liveTahm.levelProgress)
+        assertEquals(2, liveTahm.capturedUnits.size)
+
+        // Capture #3: enemy2 via Acquired Taste (3/3 -> Lv2 + obliterate both enemies + release ally + emit level-up feast event!)
+        s = s.copy(priorityHolder = PriorityHolder.PLAYER)
+        s = SpellResolver.playCardFromHand(s, taste2.instanceId, targetUnitId = "enemy_2")
+        s = CombatEngine.resolveSpellStack(s)
+        liveTahm = s.playerBoard.first { it.instanceId == "tahm_lv1" }
+        assertTrue("Tahm Kench must level up to Lv2 after 3 mixed captures", liveTahm.isLeveledUp)
+        assertTrue(liveTahm.capturedUnits.isEmpty())
+        assertTrue(s.enemyBoard.none { it.instanceId == "enemy_1" || it.instanceId == "enemy_2" })
+        assertTrue("Captured ally must return to board on Lv2 level-up", s.playerBoard.any { it.instanceId == "ally_1" })
+
+        val feast = s.lastTahmFeastEvent
+        assertNotNull("Level-up feast event must be recorded for visual overlay", feast)
+        assertTrue(feast!!.isLevelUp)
+        assertEquals("tahm_lv1", feast.tahmInstanceId)
+        assertEquals(listOf("enemy_1", "enemy_2"), feast.obliteratedEnemies.map { it.instanceId })
+        assertEquals(listOf("ally_1"), feast.releasedAllies.map { it.instanceId })
     }
 }

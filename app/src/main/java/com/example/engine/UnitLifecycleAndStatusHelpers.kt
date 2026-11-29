@@ -870,7 +870,8 @@ internal fun resolveTahmKenchObliterateAndRelease(
     state: CombatState,
     unitId: String,
     releaseAllies: Boolean,
-    logs: MutableList<String>
+    logs: MutableList<String>,
+    isLevelUp: Boolean = false
 ): CombatState {
     val tahm = state.playerBoard.find { it.instanceId == unitId } ?: return state
     if (tahm.capturedUnits.isEmpty()) return state
@@ -885,6 +886,7 @@ internal fun resolveTahmKenchObliterateAndRelease(
     if (enemies.isNotEmpty()) {
         logs.add("Tahm Kench Hủy Diệt ${enemies.size} kẻ địch đang bị Bắt Giữ!")
     }
+    val releasedAlliesList = mutableListOf<UnitOnBoard>()
     if (releaseAllies && allies.isNotEmpty()) {
         for (cap in allies) {
             if (s.playerBoard.size < 6) {
@@ -895,9 +897,19 @@ internal fun resolveTahmKenchObliterateAndRelease(
                     hasBarrier = cap.keywords.contains(Keyword.BARRIER)
                 )
                 s = s.copy(playerBoard = s.playerBoard + restored)
+                releasedAlliesList.add(restored)
                 logs.add("Tahm Kench thả ${restored.template.name} trở lại Hàng Chờ!")
             }
         }
     }
+    s = s.copy(
+        lastTahmFeastEvent = TahmFeastEventRecord(
+            eventId = "feast_${CombatEngine.generateId()}",
+            tahmInstanceId = unitId,
+            isLevelUp = isLevelUp,
+            obliteratedEnemies = enemies,
+            releasedAllies = releasedAlliesList
+        )
+    )
     return s
 }

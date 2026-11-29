@@ -434,7 +434,6 @@ internal object SpellResolver {
                 } else {
                     val fatedTargetId = when (card.template.effectType) {
                         CardEffectType.SINGLE_COMBAT_STRIKE,
-                        CardEffectType.ACQUIRED_TASTE_CAPTURE,
                         CardEffectType.BAYOU_BRUNCH_CAPTURE -> targetUnitId?.split("|")?.firstOrNull()
                         else -> targetUnitId
                     }

@@ -1504,6 +1504,56 @@ fun UnitToken(
                         }
                     }
                 }
+
+                val isTahmBoardUnit = unit.template.id == "card_tahm_kench" && !unit.isSilenced
+                val hasCapturedInside = unit.capturedUnits.isNotEmpty()
+                if ((isTahmBoardUnit && !unit.isLeveledUp) || hasCapturedInside) {
+                    val capturedAlliesCount = unit.capturedUnits.count { it.ownerIsPlayer }
+                    val capturedEnemiesCount = unit.capturedUnits.count { !it.ownerIsPlayer }
+                    val badgeAccent = when {
+                        isTahmBoardUnit && !unit.isLeveledUp && unit.levelProgress >= 2 -> AccentIce
+                        hasCapturedInside && capturedAlliesCount > 0 && capturedEnemiesCount > 0 -> AccentGold
+                        hasCapturedInside && capturedEnemiesCount > 0 -> SemanticDanger
+                        hasCapturedInside && capturedAlliesCount > 0 -> SemanticHeal
+                        else -> AccentGold
+                    }
+                    val counterLabel = if (isTahmBoardUnit && !unit.isLeveledUp) {
+                        "${unit.levelProgress.coerceAtMost(3)}/3"
+                    } else {
+                        "Giam ${unit.capturedUnits.size}"
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = (tileHeight * 0.22f).coerceAtLeast(22.dp))
+                            .testTag("tahm_capture_counter_${unit.instanceId}"),
+                        shape = RoundedCornerShape(GameRadius.badge),
+                        color = BgDeep.copy(alpha = 0.92f),
+                        border = BorderStroke(1.2.dp, badgeAccent)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = counterLabel,
+                                style = statNumericStyle(
+                                    fontSize = (statFontSize.value * 0.76f).coerceIn(8.5f, 11.5f).sp,
+                                    color = badgeAccent
+                                )
+                            )
+                            unit.capturedUnits.take(3).forEach { cap ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (cap.ownerIsPlayer) SemanticHeal else SemanticDanger)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

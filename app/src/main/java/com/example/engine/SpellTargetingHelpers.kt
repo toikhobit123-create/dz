@@ -64,7 +64,7 @@ internal fun canPlayCard(
         return false
     }
     if (card.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
-        (board.none { it.template.type != CardType.LANDMARK } || oppBoard.none { it.template.type != CardType.LANDMARK })
+        (board.none { it.template.id == "card_tahm_kench" } || oppBoard.none { it.template.type != CardType.LANDMARK })
     ) {
         return false
     }

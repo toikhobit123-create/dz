@@ -55,6 +55,15 @@ data class PendingHandShuffleChoice(
 )
 
 @Immutable
+data class TahmFeastEventRecord(
+    val eventId: String,
+    val tahmInstanceId: String,
+    val isLevelUp: Boolean,
+    val obliteratedEnemies: List<UnitOnBoard> = emptyList(),
+    val releasedAllies: List<UnitOnBoard> = emptyList()
+)
+
+@Immutable
 data class CombatState(
     val encounterNode: MapNode,
     val adventure: AdventureConfig,
@@ -175,6 +184,7 @@ data class CombatState(
     val leveledUpEnemyChampionIds: Set<String> = emptySet(),
     val pendingTransformChoice: PendingFollowerTransform? = null,
     val pendingHandShuffleChoice: PendingHandShuffleChoice? = null,
+    val lastTahmFeastEvent: TahmFeastEventRecord? = null,
 
     val playerWon: Boolean? = null,
     val combatLog: List<String> = emptyList(),
@@ -324,8 +334,12 @@ data class CombatState(
                 (playerBoard.none { it.template.type != CardType.LANDMARK } || enemyBoard.none { it.template.type != CardType.LANDMARK }) ->
                 "Cần ít nhất 1 đồng minh và 1 kẻ địch"
             card.template.effectType == CardEffectType.ACQUIRED_TASTE_CAPTURE &&
-                (playerBoard.none { it.template.type != CardType.LANDMARK } || enemyBoard.none { it.template.type != CardType.LANDMARK }) ->
-                "Cần ít nhất 1 đồng minh và 1 kẻ địch"
+                (playerBoard.none { it.template.id == "card_tahm_kench" } || enemyBoard.none { it.template.type != CardType.LANDMARK }) ->
+                if (playerBoard.none { it.template.id == "card_tahm_kench" }) {
+                    "Cần có Tahm Kench trên bàn"
+                } else {
+                    "Không có kẻ địch để Bắt Giữ"
+                }
             card.template.effectType == CardEffectType.BAYOU_BRUNCH_CAPTURE &&
                 playerBoard.count { it.template.type != CardType.LANDMARK } < 2 ->
                 "Cần ít nhất 2 đồng minh trên bàn"
